@@ -1,5 +1,5 @@
 # SDEV-265 IT Help Desk Ticket System
 
-This repository contains our SDEV-265 college group project. We are developing an IT Help Desk Ticket System to help members of our college community submit and track IT support requests.
+This repository contains our SDEV-265 college group project. We are developing an IT Help Desk Ticket System to help members of our college community submit and track IT support requests. The planned stack is a React frontend and a Python Flask backend, with PostgreSQL for local development.
 
-As our project progresses, this README will be updated with more information about the system and how to use it.
+See [database/README.md](database/README.md) for the PostgreSQL schema and local setup instructions. The frontend should communicate with the database through the Flask backend.
