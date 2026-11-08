@@ -4,11 +4,15 @@ The database uses PostgreSQL and is designed for the Flask backend. The React fr
 
 ## Tables
 
-- `users`: user, technician, and manager accounts, with a unique email address, account status, and password hash. Store a password hash, never a plaintext password.
-- `ticket_categories`: categories for the ticket form; common categories are inserted by the initial migration.
-- `tickets`: requester, optional technician assignee, category, description, status, priority, and timestamps.
-- `ticket_comments`: messages added to a ticket.
-- `ticket_history`: automatically records ticket creation and changes with the acting account and before/after values.
+- `"Role"`: the `User`, `Technician`, and `Manager` roles.
+- `"User"`: account names, unique email, role, active state, and password hash. Store a password hash, never a plaintext password.
+- `"Category"` and `"Subcategory"`: ticket categories and their optional subcategories.
+- `"TicketStatus"`: available ticket states.
+- `"Ticket"`: requester, optional assignee, category, optional subcategory, status, description, and timestamps.
+- `"TicketComment"`: messages on a ticket.
+- `"TicketHistory"`: automatically records ticket creation and changes, with the acting account and before/after values.
+
+Table names use the UML's singular PascalCase names, and columns use camelCase. Because PostgreSQL folds unquoted names to lowercase, always double-quote these identifiers in SQL (for example, `SELECT * FROM "Ticket";`). The diagram's `Ticket Status` class is named `"TicketStatus"` to avoid a space in the table name.
 
 ## Roles and ticket history
 
@@ -16,11 +20,11 @@ The database uses PostgreSQL and is designed for the Flask backend. The React fr
 - **Technician:** can view and update tickets, including resolving or closing them.
 - **Manager:** can oversee tickets, assign them to technicians, and review ticket history.
 
-Enforce these permissions in Flask on every API request; hiding buttons in React is not access control. The database role column identifies the account's role, while Flask decides which actions it may perform.
+Enforce these permissions in Flask on every API request; hiding buttons in React is not access control. `"User"."roleID"` references `"Role"`, and Flask decides which actions each role may perform. New public signups should be assigned the `User` role by Flask; do not allow clients to choose their own role. Validate that a ticket assignee has the `Technician` role.
 
-For every ticket update, Flask must set the authenticated actor's ID within the same database transaction before changing the ticket. With PostgreSQL, use `SET LOCAL app.user_id = 'the-user-id'` inside the transaction. The database trigger uses this value to associate the change with its actor and rejects updates when it is missing. Ticket creation is attributed to the requester. Restrict manager history access in Flask to managers.
+For every ticket update, Flask must set the authenticated actor's ID within the same database transaction before changing the ticket. With PostgreSQL, use `SET LOCAL app.user_id = 'the-user-id'` inside the transaction. The database trigger uses this value to associate the change with its actor and rejects updates when it is missing. Ticket creation is attributed to the requester. Ticket history is available in `"TicketHistory"`; restrict history access in Flask to managers.
 
-When creating an account, hash the password in Flask with a password-hashing library (for example, Werkzeug's password hashing helpers) and store only the resulting value in `password_hash`. Verify login attempts against that hash; never store or log plaintext passwords.
+When creating an account, hash the password in Flask with a password-hashing library (for example, Werkzeug's password hashing helpers) and store only the resulting value in `"User"."passwordHash"`. Verify login attempts against that hash; never store or log plaintext passwords.
 
 ## Run locally from VS Code with Docker
 
@@ -64,7 +68,7 @@ Docker Desktop is installed separately from VS Code. Start Docker Desktop and wa
 
    To remove the database and all its saved local data and start over, run `docker compose down -v`. This is destructive.
 
-The schema initialization scripts run only when PostgreSQL creates a new, empty data volume. If you change the initial migration after the database has already been initialized, apply the change as a new migration rather than expecting the existing database to rerun it.
+The schema initialization scripts run only when PostgreSQL creates a new, empty data volume. This initial migration is for a fresh database. If you already initialized an earlier version of the project schema, do not rerun `001_initial_schema.sql` against it: this UML update does not include a data-preserving upgrade migration. Back up any data before upgrading, or use a fresh database if the existing local data is disposable.
 
 ## Alternative: install PostgreSQL natively on Windows
 
@@ -84,6 +88,6 @@ The schema initialization scripts run only when PostgreSQL creates a new, empty 
 
    Enter the password you chose when prompted. If `psql` is not recognized, add PostgreSQL's `bin` folder to your PATH or run `psql.exe` using its full path.
 
-4. To check the tables, connect with `psql -U helpdesk_app -d it_help_desk`, then run `\dt`. Type `\q` to exit.
+4. To check the tables, connect with `psql -U helpdesk_app -d it_help_desk`, then run `\dt` and `SELECT * FROM "Role";`. Type `\q` to exit.
 
 The migration is intended to be run once when creating a fresh database. Keep local passwords out of Git. When wiring up Flask, provide its PostgreSQL connection URL through a local environment variable rather than putting credentials in source code.

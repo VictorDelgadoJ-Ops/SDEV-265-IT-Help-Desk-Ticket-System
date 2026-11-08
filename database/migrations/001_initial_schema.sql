@@ -1,82 +1,103 @@
 BEGIN;
 
-CREATE TABLE users (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    full_name VARCHAR(150) NOT NULL CHECK (BTRIM(full_name) <> ''),
-    email VARCHAR(255) NOT NULL CHECK (BTRIM(email) <> ''),
-    password_hash TEXT NOT NULL CHECK (BTRIM(password_hash) <> ''),
-    role VARCHAR(20) NOT NULL DEFAULT 'user'
-        CHECK (role IN ('user', 'technician', 'manager')),
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE "Role" (
+    "roleID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "roleName" VARCHAR(50) NOT NULL UNIQUE CHECK (BTRIM("roleName") <> ''),
+    "description" TEXT
 );
 
-CREATE UNIQUE INDEX users_email_lower_unique ON users (LOWER(email));
-
-CREATE TABLE ticket_categories (
-    id SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR(80) NOT NULL UNIQUE CHECK (BTRIM(name) <> ''),
-    description TEXT,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE
+CREATE TABLE "User" (
+    "userID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "roleID" BIGINT NOT NULL REFERENCES "Role"("roleID") ON DELETE RESTRICT,
+    "firstName" VARCHAR(100) NOT NULL CHECK (BTRIM("firstName") <> ''),
+    "lastName" VARCHAR(100) NOT NULL CHECK (BTRIM("lastName") <> ''),
+    "email" VARCHAR(255) NOT NULL CHECK (BTRIM("email") <> ''),
+    "passwordHash" TEXT NOT NULL CHECK (BTRIM("passwordHash") <> ''),
+    "active" BOOLEAN NOT NULL DEFAULT TRUE,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE tickets (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    requester_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    assigned_to BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    category_id SMALLINT NOT NULL REFERENCES ticket_categories(id) ON DELETE RESTRICT,
-    title VARCHAR(200) NOT NULL CHECK (BTRIM(title) <> ''),
-    description TEXT NOT NULL CHECK (BTRIM(description) <> ''),
-    status VARCHAR(30) NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'in_progress', 'waiting_on_requester', 'resolved', 'closed')),
-    priority VARCHAR(20) NOT NULL DEFAULT 'medium'
-        CHECK (priority IN ('low', 'medium', 'high', 'urgent')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    resolved_at TIMESTAMPTZ
+CREATE UNIQUE INDEX "userEmailLowerUnique" ON "User" (LOWER("email"));
+
+CREATE TABLE "Category" (
+    "categoryID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "categoryName" VARCHAR(100) NOT NULL UNIQUE CHECK (BTRIM("categoryName") <> ''),
+    "description" TEXT
 );
 
-CREATE TABLE ticket_comments (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    ticket_id BIGINT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
-    author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    body TEXT NOT NULL CHECK (BTRIM(body) <> ''),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE "Subcategory" (
+    "subcategoryID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "categoryID" BIGINT NOT NULL REFERENCES "Category"("categoryID") ON DELETE RESTRICT,
+    "subcategoryName" VARCHAR(100) NOT NULL CHECK (BTRIM("subcategoryName") <> ''),
+    "description" TEXT,
+    UNIQUE ("categoryID", "subcategoryName"),
+    UNIQUE ("categoryID", "subcategoryID")
 );
 
-CREATE TABLE ticket_history (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    ticket_id BIGINT NOT NULL REFERENCES tickets(id) ON DELETE RESTRICT,
-    changed_by BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    action VARCHAR(20) NOT NULL CHECK (action IN ('created', 'updated')),
-    old_values JSONB,
-    new_values JSONB NOT NULL,
-    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE "TicketStatus" (
+    "statusID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "statusName" VARCHAR(50) NOT NULL UNIQUE CHECK (BTRIM("statusName") <> ''),
+    "description" TEXT
 );
 
-CREATE INDEX tickets_requester_created_idx ON tickets (requester_id, created_at DESC);
-CREATE INDEX tickets_assignee_status_idx ON tickets (assigned_to, status);
-CREATE INDEX tickets_status_created_idx ON tickets (status, created_at DESC);
-CREATE INDEX ticket_comments_ticket_created_idx ON ticket_comments (ticket_id, created_at);
-CREATE INDEX ticket_history_ticket_changed_idx ON ticket_history (ticket_id, changed_at DESC);
+CREATE TABLE "Ticket" (
+    "ticketID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "userID" BIGINT NOT NULL REFERENCES "User"("userID") ON DELETE RESTRICT,
+    "assignedTo" BIGINT REFERENCES "User"("userID") ON DELETE SET NULL,
+    "categoryID" BIGINT NOT NULL REFERENCES "Category"("categoryID") ON DELETE RESTRICT,
+    "subcategoryID" BIGINT,
+    "statusID" BIGINT NOT NULL REFERENCES "TicketStatus"("statusID") ON DELETE RESTRICT,
+    "title" VARCHAR(200) NOT NULL CHECK (BTRIM("title") <> ''),
+    "description" TEXT NOT NULL CHECK (BTRIM("description") <> ''),
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "completedAt" TIMESTAMPTZ,
+    FOREIGN KEY ("categoryID", "subcategoryID")
+        REFERENCES "Subcategory"("categoryID", "subcategoryID")
+        ON DELETE RESTRICT
+);
 
-CREATE FUNCTION set_ticket_updated_at()
+CREATE TABLE "TicketComment" (
+    "commentID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "ticketID" BIGINT NOT NULL REFERENCES "Ticket"("ticketID") ON DELETE CASCADE,
+    "userID" BIGINT NOT NULL REFERENCES "User"("userID") ON DELETE RESTRICT,
+    "commentText" TEXT NOT NULL CHECK (BTRIM("commentText") <> ''),
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE "TicketHistory" (
+    "historyID" BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    "ticketID" BIGINT NOT NULL REFERENCES "Ticket"("ticketID") ON DELETE RESTRICT,
+    "statusID" BIGINT NOT NULL REFERENCES "TicketStatus"("statusID") ON DELETE RESTRICT,
+    "updatedBy" BIGINT NOT NULL REFERENCES "User"("userID") ON DELETE RESTRICT,
+    "notes" TEXT NOT NULL,
+    "oldValues" JSONB,
+    "newValues" JSONB NOT NULL,
+    "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX "ticketUserCreatedIndex" ON "Ticket" ("userID", "createdAt" DESC);
+CREATE INDEX "ticketAssigneeStatusIndex" ON "Ticket" ("assignedTo", "statusID");
+CREATE INDEX "ticketStatusCreatedIndex" ON "Ticket" ("statusID", "createdAt" DESC);
+CREATE INDEX "ticketCommentTicketCreatedIndex" ON "TicketComment" ("ticketID", "createdAt");
+CREATE INDEX "ticketHistoryTicketUpdatedIndex" ON "TicketHistory" ("ticketID", "updatedAt" DESC);
+
+CREATE FUNCTION "setTicketUpdatedAt"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW."updatedAt" = NOW();
     RETURN NEW;
 END;
 $$;
 
-CREATE TRIGGER tickets_set_updated_at
-BEFORE UPDATE ON tickets
+CREATE TRIGGER "ticketSetUpdatedAt"
+BEFORE UPDATE ON "Ticket"
 FOR EACH ROW
-EXECUTE FUNCTION set_ticket_updated_at();
+EXECUTE FUNCTION "setTicketUpdatedAt"();
 
-CREATE FUNCTION record_ticket_history()
+CREATE FUNCTION "recordTicketHistory"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
@@ -84,12 +105,12 @@ DECLARE
     actor_id BIGINT;
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        INSERT INTO ticket_history (ticket_id, changed_by, action, new_values)
-        VALUES (NEW.id, NEW.requester_id, 'created', TO_JSONB(NEW));
+        INSERT INTO "TicketHistory" ("ticketID", "statusID", "updatedBy", "notes", "newValues")
+        VALUES (NEW."ticketID", NEW."statusID", NEW."userID", 'Ticket created', TO_JSONB(NEW));
         RETURN NEW;
     END IF;
 
-    IF (TO_JSONB(OLD) - 'updated_at') IS NOT DISTINCT FROM (TO_JSONB(NEW) - 'updated_at') THEN
+    IF (TO_JSONB(OLD) - 'updatedAt') IS NOT DISTINCT FROM (TO_JSONB(NEW) - 'updatedAt') THEN
         RETURN NEW;
     END IF;
 
@@ -98,22 +119,50 @@ BEGIN
         RAISE EXCEPTION 'Set app.user_id to the authenticated user ID before updating a ticket';
     END IF;
 
-    INSERT INTO ticket_history (ticket_id, changed_by, action, old_values, new_values)
-    VALUES (NEW.id, actor_id, 'updated', TO_JSONB(OLD), TO_JSONB(NEW));
+    INSERT INTO "TicketHistory" ("ticketID", "statusID", "updatedBy", "notes", "oldValues", "newValues")
+    VALUES (NEW."ticketID", NEW."statusID", actor_id, 'Ticket updated', TO_JSONB(OLD), TO_JSONB(NEW));
     RETURN NEW;
 END;
 $$;
 
-CREATE TRIGGER tickets_record_history
-AFTER INSERT OR UPDATE ON tickets
+CREATE TRIGGER "ticketRecordHistory"
+AFTER INSERT OR UPDATE ON "Ticket"
 FOR EACH ROW
-EXECUTE FUNCTION record_ticket_history();
+EXECUTE FUNCTION "recordTicketHistory"();
 
-INSERT INTO ticket_categories (name, description) VALUES
+INSERT INTO "Role" ("roleName", "description") VALUES
+    ('User', 'Can submit tickets and view their own requests'),
+    ('Technician', 'Can view and update assigned or available tickets'),
+    ('Manager', 'Can oversee tickets, assign technicians, and review ticket history');
+
+INSERT INTO "TicketStatus" ("statusName", "description") VALUES
+    ('Open', 'New ticket awaiting review'),
+    ('In Progress', 'A technician is working on the ticket'),
+    ('Waiting on Requester', 'Waiting for more information from the requester'),
+    ('Resolved', 'The reported issue has been resolved'),
+    ('Closed', 'The ticket has been closed');
+
+INSERT INTO "Category" ("categoryName", "description") VALUES
     ('Hardware', 'Computers, printers, and other physical equipment'),
     ('Software', 'Applications, operating systems, and software access'),
     ('Network', 'Wi-Fi, wired network, and connectivity issues'),
-    ('Account access', 'Password resets and account or permission issues'),
+    ('Account Access', 'Password resets and account or permission issues'),
     ('Other', 'IT requests that do not fit another category');
+
+INSERT INTO "Subcategory" ("categoryID", "subcategoryName", "description")
+SELECT c."categoryID", s.subcategory_name, s.description
+FROM "Category" AS c
+JOIN (VALUES
+    ('Hardware', 'Computer or laptop', 'Desktop, laptop, or workstation issue'),
+    ('Hardware', 'Printer or peripheral', 'Printer, monitor, keyboard, or other peripheral'),
+    ('Software', 'Installation or update', 'Software installation or update request'),
+    ('Software', 'Application issue', 'An application is not working as expected'),
+    ('Network', 'Wi-Fi', 'Wireless network connectivity issue'),
+    ('Network', 'Wired connection', 'Wired network connectivity issue'),
+    ('Account Access', 'Password reset', 'Password reset or account recovery'),
+    ('Account Access', 'Permissions', 'Request for access or permissions'),
+    ('Other', 'General request', 'Other IT support request')
+) AS s(category_name, subcategory_name, description)
+    ON c."categoryName" = s.category_name;
 
 COMMIT;
