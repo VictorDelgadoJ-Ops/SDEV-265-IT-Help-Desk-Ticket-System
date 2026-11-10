@@ -58,7 +58,7 @@ Docker Desktop is installed separately from VS Code. Start Docker Desktop and wa
    password: the HELPDESK_DB_PASSWORD value in .env
    ```
 
-   The Flask app should read the password from its environment, not from React or checked-in source files.
+   The Flask app should read the password from `.env`, not from React or checked-in source files. See [the backend guide](../backend/README.md) for running Flask and checking the connection.
 
 4. Stop the database without deleting its data:
 
