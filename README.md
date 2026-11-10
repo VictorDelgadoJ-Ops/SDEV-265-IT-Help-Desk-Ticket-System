@@ -5,3 +5,5 @@ This repository contains our SDEV-265 college group project. We are developing a
 See [database/README.md](database/README.md) for the PostgreSQL schema and local setup instructions. The frontend should communicate with the database through the Flask backend.
 
 See [backend/README.md](backend/README.md) for running the Flask backend and checking its PostgreSQL connection. Project changes are summarized in [COMMIT_LOG.md](COMMIT_LOG.md).
+
+See [frontend/README.md](frontend/README.md) for starting the React frontend and checking the backend/database status.
