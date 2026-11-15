@@ -41,8 +41,8 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="IT Help Desk home">
-          Helpdesk<span>.</span>
+        <a className="brand" href="/" aria-label="Receptionist's Desk home">
+          Receptionist's Desk<span>.</span>
         </a>
         <span className="environment-label">
           <span className="environment-dot" aria-hidden="true" />
@@ -53,7 +53,7 @@ export default function App() {
       <main className="main-content">
         <section className="welcome-panel" aria-labelledby="welcome-title">
           <p className="eyebrow">IT SUPPORT PORTAL</p>
-          <h1 id="welcome-title">Welcome to the IT Help Desk</h1>
+          <h1 id="welcome-title">Welcome to the Receptionist's Desk</h1>
           <p>
             The portal is being set up for your organization. Check the service
             status below while ticket requests are in development.
