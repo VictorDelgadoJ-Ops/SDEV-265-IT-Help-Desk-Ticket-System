@@ -12,12 +12,17 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 backend\.venv\Scripts\python.exe backend\run.py
 ```
 
-The Flask app loads database settings from the root `.env` file. The default host, port, database, and username match the Docker Compose setup; set `HELPDESK_DB_PASSWORD` in `.env` to the same value used by the PostgreSQL container. The `.env` file is ignored by Git.
+The Flask app loads database settings from the root `.env` file. The default host, port, database, and username match the Docker Compose setup; set `HELPDESK_DB_PASSWORD` in `.env` to the same value used by the PostgreSQL container. Set `FLASK_SECRET_KEY` to a long, random value so sessions remain valid across restarts. Generate one with `py -c "import secrets; print(secrets.token_hex(32))"`. The `.env` file is ignored by Git.
 
 The app exposes:
 
 - `GET /api/health` — checks that Flask is running.
 - `GET /api/health/database` — runs `SELECT 1` and reports whether Flask can connect to PostgreSQL.
+- `POST /api/auth/register` — creates a User or Technician account and signs it in.
+- `POST /api/auth/login` and `POST /api/auth/logout` — start or end a session.
+- `GET /api/auth/me` — returns the signed-in account.
+
+Create the one manager account separately (public registration cannot create managers). Run `backend\.venv\Scripts\python.exe -m flask --app backend.run create-manager` from the repository root and follow the prompts. The command refuses to create another manager.
 
 Run the backend tests without needing a running database:
 
