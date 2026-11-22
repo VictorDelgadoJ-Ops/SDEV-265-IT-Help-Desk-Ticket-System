@@ -67,3 +67,29 @@ export async function register(account) {
 export async function logout() {
   return request("/api/auth/logout", { method: "POST" });
 }
+
+export async function getTickets() {
+  return request("/api/tickets");
+}
+
+export async function getTicketOptions() {
+  return request("/api/tickets/options");
+}
+
+export async function createTicket(ticket) {
+  return request("/api/tickets", {
+    method: "POST",
+    body: JSON.stringify(ticket),
+  });
+}
+
+export async function claimTicket(ticketId) {
+  return request(`/api/tickets/${ticketId}/claim`, { method: "POST" });
+}
+
+export async function updateTicket(ticketId, changes) {
+  return request(`/api/tickets/${ticketId}`, {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
+}

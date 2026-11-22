@@ -21,6 +21,11 @@ The app exposes:
 - `POST /api/auth/register` — creates a User or Technician account and signs it in.
 - `POST /api/auth/login` and `POST /api/auth/logout` — start or end a session.
 - `GET /api/auth/me` — returns the signed-in account.
+- `GET /api/tickets` — returns the signed-in user's requests, a technician's available/assigned queue, or all manager tickets.
+- `GET /api/tickets/options` — returns ticket categories and statuses; managers also receive active technicians.
+- `POST /api/tickets` — lets a User submit a request.
+- `POST /api/tickets/<id>/claim` — lets a Technician claim an unassigned request.
+- `PATCH /api/tickets/<id>` — lets assigned Technicians update status and Managers update status or assignment.
 
 Create the one manager account separately (public registration cannot create managers). Run `backend\.venv\Scripts\python.exe -m flask --app backend.run create-manager` from the repository root and follow the prompts. The command refuses to create another manager.
 
@@ -30,4 +35,4 @@ Run the backend tests without needing a running database:
 backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -t .
 ```
 
-Database-backed routes should use parameterized SQL and continue to enforce role permissions in Flask.
+Database-backed routes should use parameterized SQL and continue to enforce role permissions in Flask. Ticket history is recorded by the database trigger when support staff update a ticket.

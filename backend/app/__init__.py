@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash
 
 from .routes.auth import auth_bp
 from .routes.health import health_bp
+from .routes.tickets import tickets_bp
 
 
 def create_app(test_config=None):
@@ -101,4 +102,5 @@ def create_app(test_config=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(health_bp)
+    app.register_blueprint(tickets_bp)
     return app

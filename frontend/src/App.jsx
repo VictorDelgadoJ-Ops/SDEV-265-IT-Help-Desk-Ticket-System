@@ -7,6 +7,7 @@ import {
   logout,
   register,
 } from "./services/api.js";
+import Workspace from "./pages/Workspace.jsx";
 
 function StatusCard({ title, description, check }) {
   const isOnline = check.status === "online";
@@ -466,7 +467,7 @@ export default function App() {
             setView(user ? "dashboard" : "home");
           }}
         >
-          Receptionist&apos;s Desk<span>.</span>
+          IT Help Desk<span>.</span>
         </a>
         {user ? (
           <div className="account-nav">
@@ -506,51 +507,47 @@ export default function App() {
             }}
           />
         ) : user && view === "dashboard" ? (
-          <>
-            <section className="welcome-panel dashboard-welcome">
-              <p className="eyebrow">{user.role.toUpperCase()} WORKSPACE</p>
-              <h1>Welcome, {user.firstName}</h1>
-              <p>
-                You&apos;re signed in as {user.email}. Your help desk workspace is ready.
-              </p>
-            </section>
-            <ServiceStatuses
-              history={healthHistory}
-              isRefreshing={isRefreshing}
-              onRefresh={refreshStatuses}
-              statuses={statuses}
-            />
-            <section className="next-step">
-              <div>
-                <h2>Ticket requests are coming soon</h2>
-                <p>
-                  Your account is ready. Ticket submission and support tools are the next step.
-                </p>
-              </div>
-              <span className="progress-label">IN PROGRESS</span>
-            </section>
-          </>
+          <Workspace user={user} />
         ) : (
           <>
             <section className="welcome-panel">
-              <p className="eyebrow">IT SUPPORT PORTAL</p>
-              <h1>Welcome to the Receptionist&apos;s Desk</h1>
+              <p className="eyebrow">IT SUPPORT, MADE SIMPLE</p>
+              <h1>Your IT team, one request away.</h1>
               <p>
-                Sign in to your help desk workspace, request IT support, or join the team as a
-                technician.
+                Get help with the technology you rely on. Submit a request, keep an eye on progress,
+                and get back to what matters.
               </p>
               <div className="welcome-actions">
                 <button className="primary-button" onClick={() => setView("login")} type="button">
-                  Sign in
+                  Get support
                 </button>
                 <button
                   className="secondary-button"
                   onClick={() => setView("register")}
                   type="button"
                 >
-                  Create account
+                  Join as a technician
                 </button>
               </div>
+              <span className="home-note">A clearer path from IT issue to resolution.</span>
+            </section>
+
+            <section className="home-features" aria-label="Help desk services">
+              <article className="home-feature">
+                <span className="feature-number">01</span>
+                <h2>Tell us what happened</h2>
+                <p>Share the details and route your issue to the right support category.</p>
+              </article>
+              <article className="home-feature">
+                <span className="feature-number">02</span>
+                <h2>Follow your request</h2>
+                <p>See who is working on your ticket and where it stands.</p>
+              </article>
+              <article className="home-feature">
+                <span className="feature-number">03</span>
+                <h2>Get back to work</h2>
+                <p>Our support team keeps requests moving toward a resolution.</p>
+              </article>
             </section>
 
             <ServiceStatuses
@@ -559,13 +556,6 @@ export default function App() {
               onRefresh={refreshStatuses}
               statuses={statuses}
             />
-            <section className="next-step">
-              <div>
-                <h2>Support for your IT needs</h2>
-                <p>Create an account to get started. Technicians can register with a team account.</p>
-              </div>
-              <span className="progress-label">GET STARTED</span>
-            </section>
           </>
         )}
 
