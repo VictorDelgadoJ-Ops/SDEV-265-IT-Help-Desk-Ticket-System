@@ -7,6 +7,7 @@ import {
   logout,
   register,
 } from "./services/api.js";
+import MaintenanceLog from "./components/MaintenanceLog.jsx";
 import Workspace from "./pages/Workspace.jsx";
 
 function StatusCard({ title, description, check }) {
@@ -208,8 +209,8 @@ function ServiceStatuses({ statuses, history, onRefresh, isRefreshing }) {
       <div className="section-heading monitor-heading">
         <div className="monitor-title">
           <p className="eyebrow">SYSTEM MONITOR</p>
-          <h2 id="services-title">Infrastructure health</h2>
-          <p className="monitor-subtitle">Live service checks and response performance</p>
+          <h2 id="services-title">Help desk service health</h2>
+          <p className="monitor-subtitle">Automatic API and database checks every 30 seconds</p>
         </div>
         <div className="monitor-controls">
           <span className={`overall-status ${overallClass}`}>
@@ -507,7 +508,16 @@ export default function App() {
             }}
           />
         ) : user && view === "dashboard" ? (
-          <Workspace user={user} />
+          <>
+            <Workspace user={user} />
+            <ServiceStatuses
+              history={healthHistory}
+              isRefreshing={isRefreshing}
+              onRefresh={refreshStatuses}
+              statuses={statuses}
+            />
+            {user.role === "Manager" && <MaintenanceLog />}
+          </>
         ) : (
           <>
             <section className="welcome-panel">

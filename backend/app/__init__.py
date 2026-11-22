@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash
 
 from .routes.auth import auth_bp
 from .routes.health import health_bp
+from .routes.maintenance import maintenance_bp
 from .routes.tickets import tickets_bp
 
 
@@ -28,6 +29,11 @@ def create_app(test_config=None):
         DB_NAME=os.getenv("DB_NAME", "it_help_desk"),
         DB_USER=os.getenv("DB_USER", "helpdesk_app"),
         DB_PASSWORD=os.getenv("HELPDESK_DB_PASSWORD", ""),
+        GITHUB_MAINTENANCE_REPOSITORY=os.getenv(
+            "GITHUB_MAINTENANCE_REPOSITORY",
+            "VictorDelgadoJ-Ops/SDEV-265-IT-Help-Desk-Ticket-System",
+        ),
+        GITHUB_MAINTENANCE_TOKEN=os.getenv("GITHUB_MAINTENANCE_TOKEN", ""),
     )
     if test_config is not None:
         app.config.update(test_config)
@@ -102,5 +108,6 @@ def create_app(test_config=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(health_bp)
+    app.register_blueprint(maintenance_bp)
     app.register_blueprint(tickets_bp)
     return app
