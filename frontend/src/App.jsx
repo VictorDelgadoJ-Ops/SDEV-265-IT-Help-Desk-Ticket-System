@@ -8,54 +8,240 @@ import {
   register,
 } from "./services/api.js";
 
-function StatusCard({ title, description, status }) {
-  const isOnline = status === "online";
-  const isChecking = status === "checking";
+function StatusCard({ title, description, check }) {
+  const isOnline = check.status === "online";
+  const isChecking = check.status === "checking";
   const label = isOnline ? "Connected" : isChecking ? "Checking..." : "Unavailable";
 
   return (
     <article className="status-card">
-      <div>
+      <div className="status-card-copy">
         <h3>{title}</h3>
         <p>{description}</p>
       </div>
-      <span className={`status-pill is-${status}`}>
-        <span className="status-dot" aria-hidden="true" />
-        {label}
-      </span>
+      <div className="status-card-meta">
+        <span className={`status-pill is-${check.status}`}>
+          <span className="status-dot" aria-hidden="true" />
+          {label}
+        </span>
+        <span className="latency-value">
+          {check.latencyMs === null ? "--" : `${check.latencyMs} ms`}
+        </span>
+      </div>
     </article>
   );
 }
 
-function ServiceStatuses({ statuses, onRefresh, isRefreshing }) {
+function ResponseTimeChart({ history }) {
+  const width = 560;
+  const height = 180;
+  const padding = { top: 12, right: 12, bottom: 24, left: 40 };
+  const graphWidth = width - padding.left - padding.right;
+  const graphHeight = height - padding.top - padding.bottom;
+  const samples = history.slice(-20);
+  const values = samples.flatMap((sample) =>
+    [sample.backend.latencyMs, sample.database.latencyMs].filter(
+      (value) => value !== null,
+    ),
+  );
+  const maxLatency = Math.max(100, ...values);
+
+  function getPoint(index, latency) {
+    return {
+      x: padding.left + (samples.length < 2 ? 0 : (index / (samples.length - 1)) * graphWidth),
+      y: padding.top + graphHeight - (latency / maxLatency) * graphHeight,
+    };
+  }
+
+  function getSegments(service) {
+    const segments = [];
+    let segment = [];
+
+    samples.forEach((sample, index) => {
+      const latency = sample[service].latencyMs;
+      if (latency === null) {
+        if (segment.length) segments.push(segment);
+        segment = [];
+      } else {
+        segment.push(getPoint(index, latency));
+      }
+    });
+    if (segment.length) segments.push(segment);
+    return segments;
+  }
+
+  return (
+    <section className="monitor-card chart-card" aria-labelledby="response-chart-title">
+      <div className="monitor-section-heading">
+        <div>
+          <p className="eyebrow">PERFORMANCE</p>
+          <h2 id="response-chart-title">Health check response time</h2>
+        </div>
+        <span className="chart-window">Last {samples.length} checks</span>
+      </div>
+      <div className="chart-legend" aria-label="Chart legend">
+        <span><i className="legend-swatch api-swatch" />Flask API</span>
+        <span><i className="legend-swatch database-swatch" />Database</span>
+      </div>
+      {samples.length === 0 ? (
+        <p className="chart-empty">Waiting for the first health check...</p>
+      ) : (
+        <div className="chart-scroll">
+          <svg
+            className="response-chart"
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label={`Response time graph for the latest ${samples.length} browser health checks`}
+          >
+            {[0, 0.5, 1].map((fraction) => {
+              const y = padding.top + graphHeight * fraction;
+              const value = Math.round(maxLatency * (1 - fraction));
+              return (
+                <g key={fraction}>
+                  <line
+                    className="chart-grid-line"
+                    x1={padding.left}
+                    x2={width - padding.right}
+                    y1={y}
+                    y2={y}
+                  />
+                  <text className="chart-axis-label" x="0" y={y + 4}>
+                    {value} ms
+                  </text>
+                </g>
+              );
+            })}
+            {["backend", "database"].map((service) =>
+              getSegments(service).map((segment, segmentIndex) => (
+                <polyline
+                  className={`chart-line ${service}-line`}
+                  key={`${service}-${segmentIndex}`}
+                  points={segment.map(({ x, y }) => `${x},${y}`).join(" ")}
+                />
+              )),
+            )}
+            {samples.flatMap((sample, index) =>
+              ["backend", "database"].map((service) => {
+                const latency = sample[service].latencyMs;
+                if (latency === null) return null;
+                const point = getPoint(index, latency);
+                return (
+                  <circle
+                    className={`chart-point ${service}-point`}
+                    key={`${service}-${index}`}
+                    cx={point.x}
+                    cy={point.y}
+                    r="3"
+                  >
+                    <title>
+                      {service === "backend" ? "Flask API" : "Database"}: {latency} ms
+                    </title>
+                  </circle>
+                );
+              }),
+            )}
+          </svg>
+        </div>
+      )}
+      <p className="chart-note">
+        Measured from this browser. Samples are kept for this page session only.
+      </p>
+    </section>
+  );
+}
+
+function RecentChecks({ history }) {
+  const recentChecks = history.slice(-5).reverse();
+
+  return (
+    <section className="monitor-card checks-card" aria-labelledby="recent-checks-title">
+      <div className="monitor-section-heading">
+        <div>
+          <p className="eyebrow">ACTIVITY</p>
+          <h2 id="recent-checks-title">Recent checks</h2>
+        </div>
+        <span className="chart-window">Auto-check every 30 sec</span>
+      </div>
+      {recentChecks.length === 0 ? (
+        <p className="chart-empty">No checks recorded yet.</p>
+      ) : (
+        <ul className="check-log">
+          {recentChecks.map((sample) => {
+            const allOnline =
+              sample.backend.status === "online" && sample.database.status === "online";
+            return (
+              <li className="check-log-row" key={sample.checkedAt}>
+                <span className={`check-log-indicator ${allOnline ? "is-online" : "is-offline"}`} />
+                <time dateTime={sample.checkedAt}>
+                  {new Date(sample.checkedAt).toLocaleTimeString()}
+                </time>
+                <span>{allOnline ? "All systems operational" : "Service issue detected"}</span>
+                <span className="check-log-latency">
+                  API {sample.backend.latencyMs === null ? "--" : `${sample.backend.latencyMs} ms`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ServiceStatuses({ statuses, history, onRefresh, isRefreshing }) {
+  const onlineCount = [statuses.backend, statuses.database].filter(
+    (check) => check.status === "online",
+  ).length;
+  const isChecking = statuses.backend.status === "checking" || statuses.database.status === "checking";
+  const allOnline = onlineCount === 2;
+  const overallLabel = isChecking
+    ? "Checking services"
+    : `${onlineCount}/2 services online`;
+  const overallClass = isChecking ? "is-checking" : allOnline ? "is-online" : "is-offline";
+  const lastChecked = statuses.checkedAt
+    ? new Date(statuses.checkedAt).toLocaleTimeString()
+    : "Waiting for first check";
+
   return (
     <section className="services-section" aria-labelledby="services-title">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">SYSTEM OVERVIEW</p>
-          <h2 id="services-title">Service status</h2>
+      <div className="section-heading monitor-heading">
+        <div className="monitor-title">
+          <p className="eyebrow">SYSTEM MONITOR</p>
+          <h2 id="services-title">Infrastructure health</h2>
+          <p className="monitor-subtitle">Live service checks and response performance</p>
         </div>
-        <button
-          className="refresh-button"
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          type="button"
-        >
-          {isRefreshing ? "Checking..." : "Refresh"}
-        </button>
+        <div className="monitor-controls">
+          <span className={`overall-status ${overallClass}`}>
+            <span className="status-dot" aria-hidden="true" />
+            {overallLabel}
+          </span>
+          <button
+            className="refresh-button"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            type="button"
+          >
+            {isRefreshing ? "Checking..." : "Run checks"}
+          </button>
+        </div>
       </div>
 
       <div className="status-list" aria-live="polite">
         <StatusCard
           title="Flask API"
-          description="Handles requests from the help desk portal"
-          status={statuses.backend}
+          description="Application and authentication endpoints"
+          check={statuses.backend}
         />
         <StatusCard
           title="PostgreSQL database"
-          description="Stores help desk system data"
-          status={statuses.database}
+          description="Database connectivity and query check"
+          check={statuses.database}
         />
+      </div>
+      <p className="last-checked">Last checked at {lastChecked}</p>
+      <div className="monitor-grid">
+        <ResponseTimeChart history={history} />
+        <RecentChecks history={history} />
       </div>
     </section>
   );
@@ -196,25 +382,35 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [startupError, setStartupError] = useState("");
   const [statuses, setStatuses] = useState({
-    backend: "checking",
-    database: "checking",
+    backend: { status: "checking", latencyMs: null },
+    database: { status: "checking", latencyMs: null },
+    checkedAt: null,
   });
+  const [healthHistory, setHealthHistory] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const recordHealthCheck = useCallback((result) => {
+    setStatuses(result);
+    setHealthHistory((current) => [...current, result].slice(-20));
+  }, []);
 
   const refreshStatuses = useCallback(async () => {
     setIsRefreshing(true);
-    setStatuses(await getServiceStatuses());
-    setIsRefreshing(false);
-  }, []);
+    try {
+      recordHealthCheck(await getServiceStatuses());
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [recordHealthCheck]);
 
   useEffect(() => {
     let active = true;
     Promise.all([getCurrentUser(), getServiceStatuses()])
-      .then(([currentUser, currentStatuses]) => {
+      .then(([currentUser, healthCheck]) => {
         if (active) {
           setUser(currentUser);
           setView(currentUser ? "dashboard" : "home");
-          setStatuses(currentStatuses);
+          recordHealthCheck(healthCheck);
         }
       })
       .catch(() => {
@@ -231,7 +427,14 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [recordHealthCheck]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      getServiceStatuses().then(recordHealthCheck);
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, [recordHealthCheck]);
 
   async function handleLogout() {
     try {
@@ -312,6 +515,7 @@ export default function App() {
               </p>
             </section>
             <ServiceStatuses
+              history={healthHistory}
               isRefreshing={isRefreshing}
               onRefresh={refreshStatuses}
               statuses={statuses}
@@ -350,6 +554,7 @@ export default function App() {
             </section>
 
             <ServiceStatuses
+              history={healthHistory}
               isRefreshing={isRefreshing}
               onRefresh={refreshStatuses}
               statuses={statuses}

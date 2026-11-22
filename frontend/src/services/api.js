@@ -1,13 +1,13 @@
 async function checkHealth(path) {
+  const startedAt = performance.now();
   try {
     const response = await fetch(path);
-    if (!response.ok) {
-      return "offline";
-    }
-
-    return "online";
+    return {
+      status: response.ok ? "online" : "offline",
+      latencyMs: Math.round(performance.now() - startedAt),
+    };
   } catch {
-    return "offline";
+    return { status: "offline", latencyMs: null };
   }
 }
 
@@ -34,7 +34,7 @@ export async function getServiceStatuses() {
     checkHealth("/api/health/database"),
   ]);
 
-  return { backend, database };
+  return { backend, database, checkedAt: new Date().toISOString() };
 }
 
 export async function getCurrentUser() {

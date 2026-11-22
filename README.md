@@ -7,3 +7,17 @@ See [database/README.md](database/README.md) for the PostgreSQL schema and local
 See [backend/README.md](backend/README.md) for running the Flask backend and checking its PostgreSQL connection. Project changes are summarized in [COMMIT_LOG.md](COMMIT_LOG.md).
 
 See [frontend/README.md](frontend/README.md) for starting the React frontend and checking the backend/database status.
+
+## Start the website on Windows
+
+After Docker Desktop is running and the project has been set up, start the database, Flask API, and website with one command from the repository folder in PowerShell:
+
+```powershell
+.\start-help-desk.ps1
+```
+
+The script opens the website at `http://localhost:5173` and leaves the Flask and frontend terminal windows open so their logs are visible. If PowerShell blocks the script, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-help-desk.ps1
+```
