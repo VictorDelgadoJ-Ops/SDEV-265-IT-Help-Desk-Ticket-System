@@ -53,6 +53,45 @@ def _ticket_json(row):
     }
 
 
+def _comment_json(row):
+    return {
+        "id": row[0],
+        "userId": row[1],
+        "author": f"{row[2]} {row[3]}",
+        "role": row[4],
+        "text": row[5],
+        "createdAt": row[6].isoformat(),
+    }
+
+
+def _can_access_ticket(user, ticket):
+    if user[2] == "Manager":
+        return True
+    if user[2] == "User":
+        return ticket[0] == user[0]
+    if user[2] == "Technician":
+        return ticket[1] == user[0] or (
+            ticket[1] is None and ticket[2] not in {"Resolved", "Closed"}
+        )
+    return False
+
+
+def _find_accessible_ticket(cursor, ticket_id, user):
+    cursor.execute(
+        """
+        SELECT t."userID", t."assignedTo", ts."statusName"
+        FROM "Ticket" AS t
+        JOIN "TicketStatus" AS ts ON ts."statusID" = t."statusID"
+        WHERE t."ticketID" = %s
+        """,
+        (ticket_id,),
+    )
+    ticket = cursor.fetchone()
+    if ticket is None:
+        return None, False
+    return ticket, _can_access_ticket(user, ticket)
+
+
 TICKET_SELECT = """
     SELECT t."ticketID", t."title", t."description", c."categoryName",
            s."subcategoryName", ts."statusName", t."priority",
@@ -369,3 +408,81 @@ def update_ticket(ticket_id):
             updated_ticket = _ticket_json(cursor.fetchone())
 
     return {"ticket": updated_ticket}
+
+
+@tickets_bp.get("/api/tickets/<int:ticket_id>/comments")
+def list_ticket_comments(ticket_id):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            user = _current_user(cursor)
+            if user is None:
+                return {"error": "Sign in to continue."}, 401
+
+            ticket, can_access = _find_accessible_ticket(cursor, ticket_id, user)
+            if ticket is None:
+                return {"error": "Ticket not found."}, 404
+            if not can_access:
+                return {"error": "You cannot access this ticket."}, 403
+
+            cursor.execute(
+                """
+                SELECT c."commentID", c."userID", u."firstName", u."lastName",
+                       r."roleName", c."commentText", c."createdAt"
+                FROM "TicketComment" AS c
+                JOIN "User" AS u ON u."userID" = c."userID"
+                JOIN "Role" AS r ON r."roleID" = u."roleID"
+                WHERE c."ticketID" = %s
+                ORDER BY c."createdAt", c."commentID"
+                """,
+                (ticket_id,),
+            )
+            comments = [_comment_json(row) for row in cursor.fetchall()]
+
+    return {"comments": comments}
+
+
+@tickets_bp.post("/api/tickets/<int:ticket_id>/comments")
+def create_ticket_comment(ticket_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {"text"}:
+        return {"error": "Provide a comment as JSON."}, 400
+    text = data["text"]
+    if not isinstance(text, str) or not text.strip() or len(text.strip()) > 2000:
+        return {"error": "Comment is required and must be 2000 characters or fewer."}, 400
+    text = text.strip()
+
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            user = _current_user(cursor)
+            if user is None:
+                return {"error": "Sign in to continue."}, 401
+
+            ticket, can_access = _find_accessible_ticket(cursor, ticket_id, user)
+            if ticket is None:
+                return {"error": "Ticket not found."}, 404
+            if not can_access:
+                return {"error": "You cannot access this ticket."}, 403
+
+            cursor.execute(
+                """
+                INSERT INTO "TicketComment" ("ticketID", "userID", "commentText")
+                VALUES (%s, %s, %s)
+                RETURNING "commentID"
+                """,
+                (ticket_id, user[0], text),
+            )
+            comment_id = cursor.fetchone()[0]
+            cursor.execute(
+                """
+                SELECT c."commentID", c."userID", u."firstName", u."lastName",
+                       r."roleName", c."commentText", c."createdAt"
+                FROM "TicketComment" AS c
+                JOIN "User" AS u ON u."userID" = c."userID"
+                JOIN "Role" AS r ON r."roleID" = u."roleID"
+                WHERE c."commentID" = %s
+                """,
+                (comment_id,),
+            )
+            comment = _comment_json(cursor.fetchone())
+
+    return {"comment": comment}, 201

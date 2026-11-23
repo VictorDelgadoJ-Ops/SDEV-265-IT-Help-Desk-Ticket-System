@@ -93,3 +93,14 @@ export async function updateTicket(ticketId, changes) {
     body: JSON.stringify(changes),
   });
 }
+
+export async function getTicketComments(ticketId) {
+  return request(`/api/tickets/${ticketId}/comments`);
+}
+
+export async function addTicketComment(ticketId, text) {
+  return request(`/api/tickets/${ticketId}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+}

@@ -20,6 +20,8 @@ Table names use the UML's singular PascalCase names, and columns use camelCase. 
 - **Technician:** can view and update tickets, including resolving or closing them.
 - **Manager:** can oversee tickets, assign them to technicians, and review ticket history.
 
+Ticket conversations are stored in `"TicketComment"`. Users may comment on their own requests; Technicians may comment on tickets in their queue; Managers may comment on any ticket.
+
 Enforce these permissions in Flask on every API request; hiding buttons in React is not access control. `"User"."roleID"` references `"Role"`, and Flask decides which actions each role may perform. Public signup may select only `User` or `Technician`; manager accounts are created separately by the backend's one-time manager setup command. Validate that a ticket assignee has the `Technician` role.
 
 For every ticket update, Flask must set the authenticated actor's ID within the same database transaction before changing the ticket. With PostgreSQL, use `SET LOCAL app.user_id = 'the-user-id'` inside the transaction. The database trigger uses this value to associate the change with its actor and rejects updates when it is missing. Ticket creation is attributed to the requester. Ticket history is available in `"TicketHistory"`; restrict history access in Flask to managers.

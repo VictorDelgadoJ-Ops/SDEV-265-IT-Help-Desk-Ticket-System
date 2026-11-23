@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
+  addTicketComment,
   claimTicket,
   createTicket,
+  getTicketComments,
   getTicketOptions,
   getTickets,
   updateTicket,
@@ -46,7 +48,96 @@ function formatDate(value) {
   });
 }
 
-function TicketList({ tickets, options, user, onClaim, onUpdate, busyTicketId }) {
+function TicketConversation({ ticketId }) {
+  const [comments, setComments] = useState([]);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getTicketComments(ticketId)
+      .then((result) => {
+        if (active) setComments(result.comments);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [ticketId]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+    try {
+      const result = await addTicketComment(ticketId, text);
+      setComments((current) => [...current, result.comment]);
+      setText("");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="ticket-conversation" aria-label="Ticket conversation">
+      <h4>Conversation</h4>
+      {isLoading ? (
+        <p className="conversation-empty" role="status">Loading updates...</p>
+      ) : comments.length === 0 ? (
+        <p className="conversation-empty">No updates yet. Add the first message.</p>
+      ) : (
+        <ol className="conversation-list">
+          {comments.map((comment) => (
+            <li className="conversation-message" key={comment.id}>
+              <div className="conversation-message-heading">
+                <strong>{comment.author}</strong>
+                <span>{comment.role} · {formatDate(comment.createdAt)}</span>
+              </div>
+              <p>{comment.text}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <form className="conversation-form" onSubmit={handleSubmit}>
+        <label>
+          Add an update
+          <textarea
+            maxLength="2000"
+            onChange={(event) => setText(event.target.value)}
+            required
+            rows="3"
+            value={text}
+          />
+        </label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="secondary-button" disabled={isSubmitting || !text.trim()} type="submit">
+          {isSubmitting ? "Posting..." : "Post update"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function TicketList({
+  tickets,
+  options,
+  user,
+  onClaim,
+  onUpdate,
+  busyTicketId,
+  activeCommentTicketId,
+  onToggleComments,
+}) {
   if (tickets.length === 0) {
     return (
       <div className="empty-state">
@@ -87,6 +178,20 @@ function TicketList({ tickets, options, user, onClaim, onUpdate, busyTicketId })
                   <span>{ticket.assignee ? `Assigned to ${ticket.assignee}` : "Unassigned"}</span>
                 )}
               </div>
+              <button
+                aria-controls={`ticket-conversation-${ticket.id}`}
+                aria-expanded={activeCommentTicketId === ticket.id}
+                className="text-button conversation-toggle"
+                onClick={() => onToggleComments(ticket.id)}
+                type="button"
+              >
+                {activeCommentTicketId === ticket.id ? "Hide conversation" : "View conversation"}
+              </button>
+              {activeCommentTicketId === ticket.id && (
+                <div id={`ticket-conversation-${ticket.id}`}>
+                  <TicketConversation ticketId={ticket.id} />
+                </div>
+              )}
             </div>
 
             {user.role === "Technician" && (
@@ -287,6 +392,7 @@ export default function Workspace({ user }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyTicketId, setBusyTicketId] = useState(null);
+  const [activeCommentTicketId, setActiveCommentTicketId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const rolePages = ROLE_PAGES[user.role] || ROLE_PAGES.User;
   const copy = ROLE_COPY[user.role] || ROLE_COPY.User;
@@ -409,8 +515,12 @@ export default function Workspace({ user }) {
               <button className="text-button" onClick={() => setPage("tickets")} type="button">View all tickets &rarr;</button>
             </div>
             <TicketList
+              activeCommentTicketId={activeCommentTicketId}
               busyTicketId={busyTicketId}
               onClaim={handleClaim}
+              onToggleComments={(ticketId) =>
+                setActiveCommentTicketId((current) => current === ticketId ? null : ticketId)
+              }
               onUpdate={handleUpdate}
               options={options}
               tickets={tickets.slice(0, 5)}
@@ -428,8 +538,12 @@ export default function Workspace({ user }) {
             <span className="ticket-count">{tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}</span>
           </div>
           <TicketList
+            activeCommentTicketId={activeCommentTicketId}
             busyTicketId={busyTicketId}
             onClaim={handleClaim}
+            onToggleComments={(ticketId) =>
+              setActiveCommentTicketId((current) => current === ticketId ? null : ticketId)
+            }
             onUpdate={handleUpdate}
             options={options}
             tickets={tickets}

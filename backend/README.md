@@ -23,6 +23,8 @@ The app exposes:
 - `GET /api/auth/me` — returns the signed-in account.
 - `GET /api/tickets` — returns the signed-in user's requests, a technician's available/assigned queue, or all manager tickets.
 - `GET /api/tickets/options` — returns ticket categories and statuses; managers also receive active technicians.
+- `GET /api/tickets/<id>/comments` — returns comments for a ticket the signed-in role can access.
+- `POST /api/tickets/<id>/comments` — adds a comment to an accessible ticket (maximum 2,000 characters).
 - `POST /api/tickets` — lets a User submit a request.
 - `POST /api/tickets/<id>/claim` — lets a Technician claim an unassigned request.
 - `PATCH /api/tickets/<id>` — lets assigned Technicians update status and Managers update status or assignment.

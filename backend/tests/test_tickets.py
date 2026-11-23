@@ -118,6 +118,78 @@ class TicketRoutesTests(unittest.TestCase):
         self.assertEqual(cursor.execute.call_args_list[2].args[1][-1], "High")
 
     @patch("backend.app.routes.tickets._connect")
+    def test_requester_can_read_comments_on_their_ticket(self, connect):
+        self.sign_in_as(17)
+        connection, cursor = self.make_connection((17, 1, "User"))
+        cursor.fetchone.side_effect = [(17, 1, "User"), (17, None, "Open")]
+        cursor.fetchall.return_value = [
+            (
+                7,
+                17,
+                "Taylor",
+                "Example",
+                "User",
+                "I tried restarting the laptop.",
+                datetime(2026, 1, 2, tzinfo=timezone.utc),
+            )
+        ]
+        connect.return_value = connection
+
+        response = self.client.get("/api/tickets/54/comments")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["comments"][0]["text"], "I tried restarting the laptop.")
+        self.assertEqual(response.json["comments"][0]["author"], "Taylor Example")
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_requester_cannot_read_another_users_comments(self, connect):
+        self.sign_in_as(17)
+        connection, cursor = self.make_connection((17, 1, "User"))
+        cursor.fetchone.side_effect = [(17, 1, "User"), (99, None, "Open")]
+        connect.return_value = connection
+
+        response = self.client.get("/api/tickets/54/comments")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(cursor.execute.call_count, 2)
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_create_comment_requires_nonempty_text(self, connect):
+        response = self.client.post("/api/tickets/54/comments", json={"text": "  "})
+
+        self.assertEqual(response.status_code, 400)
+        connect.assert_not_called()
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_manager_can_add_a_comment(self, connect):
+        self.sign_in_as(23)
+        connection, cursor = self.make_connection((23, 3, "Manager"))
+        cursor.fetchone.side_effect = [
+            (23, 3, "Manager"),
+            (17, None, "Open"),
+            (8,),
+            (
+                8,
+                23,
+                "Morgan",
+                "Manager",
+                "Manager",
+                "We are looking into this.",
+                datetime(2026, 1, 2, tzinfo=timezone.utc),
+            ),
+        ]
+        connect.return_value = connection
+
+        response = self.client.post(
+            "/api/tickets/54/comments",
+            json={"text": "  We are looking into this.  "},
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json["comment"]["text"], "We are looking into this.")
+        self.assertEqual(cursor.execute.call_args_list[2].args[1], (54, 23, "We are looking into this."))
+
+    @patch("backend.app.routes.tickets._connect")
     def test_technician_cannot_create_a_request_for_a_requester(self, connect):
         self.sign_in_as(23)
         connection, _cursor = self.make_connection((23, 2, "Technician"))
