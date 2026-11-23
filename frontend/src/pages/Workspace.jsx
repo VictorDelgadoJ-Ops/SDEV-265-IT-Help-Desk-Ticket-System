@@ -37,6 +37,7 @@ const ROLE_COPY = {
     description: "Review incoming work, assign technicians, and track service progress.",
   },
 };
+const PRIORITIES = ["Low", "Medium", "High"];
 
 function formatDate(value) {
   return new Date(value).toLocaleString(undefined, {
@@ -71,6 +72,9 @@ function TicketList({ tickets, options, user, onClaim, onUpdate, busyTicketId })
                 <span className="ticket-number">REQ-{ticket.id}</span>
                 <span className={`ticket-status status-${ticket.status.toLowerCase().replaceAll(" ", "-")}`}>
                   {ticket.status}
+                </span>
+                <span className={`ticket-priority priority-${ticket.priority.toLowerCase()}`}>
+                  {ticket.priority}
                 </span>
               </div>
               <h3>{ticket.title}</h3>
@@ -163,6 +167,7 @@ function NewTicketForm({ categories, onSubmit, isSubmitting }) {
     description: "",
     categoryId: "",
     subcategoryId: "",
+    priority: "Medium",
   });
   const [error, setError] = useState("");
   const selectedCategory = categories.find(
@@ -187,8 +192,15 @@ function NewTicketForm({ categories, onSubmit, isSubmitting }) {
         description: values.description,
         categoryId: Number(values.categoryId),
         subcategoryId: values.subcategoryId ? Number(values.subcategoryId) : null,
+        priority: values.priority,
       });
-      setValues({ title: "", description: "", categoryId: "", subcategoryId: "" });
+      setValues({
+        title: "",
+        description: "",
+        categoryId: "",
+        subcategoryId: "",
+        priority: "Medium",
+      });
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -223,22 +235,30 @@ function NewTicketForm({ categories, onSubmit, isSubmitting }) {
               ))}
             </select>
           </label>
-          {selectedCategory?.subcategories.length > 0 && (
-            <label>
-              Subcategory
-              <select
-                name="subcategoryId"
-                onChange={updateField}
-                value={values.subcategoryId}
-              >
-                <option value="">Choose a subcategory</option>
-                {selectedCategory.subcategories.map((subcategory) => (
-                  <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
+          <label>
+            Priority
+            <select name="priority" onChange={updateField} required value={values.priority}>
+              {PRIORITIES.map((priority) => (
+                <option key={priority} value={priority}>{priority}</option>
+              ))}
+            </select>
+          </label>
         </div>
+        {selectedCategory?.subcategories.length > 0 && (
+          <label>
+            Subcategory
+            <select
+              name="subcategoryId"
+              onChange={updateField}
+              value={values.subcategoryId}
+            >
+              <option value="">Choose a subcategory</option>
+              {selectedCategory.subcategories.map((subcategory) => (
+                <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Description
           <textarea

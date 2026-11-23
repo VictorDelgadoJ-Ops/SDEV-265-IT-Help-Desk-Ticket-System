@@ -923,6 +923,30 @@ h2 {
   background: #fff7d6;
 }
 
+.ticket-priority {
+  padding: 4px 8px;
+  border-radius: 20px;
+  color: #475467;
+  background: #f0f2f5;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ticket-priority.priority-high {
+  color: #b42318;
+  background: #fef3f2;
+}
+
+.ticket-priority.priority-medium {
+  color: #8a6400;
+  background: #fff7d6;
+}
+
+.ticket-priority.priority-low {
+  color: #137a58;
+  background: #eaf7f1;
+}
+
 .ticket-card h3 {
   margin-bottom: 6px;
   font-size: 15px;

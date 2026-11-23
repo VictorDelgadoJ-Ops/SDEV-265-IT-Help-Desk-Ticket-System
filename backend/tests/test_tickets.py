@@ -43,6 +43,7 @@ class TicketRoutesTests(unittest.TestCase):
             "Hardware",
             "Computer or laptop",
             "Open",
+            "High",
             "Taylor Example",
             None,
             None,
@@ -58,6 +59,63 @@ class TicketRoutesTests(unittest.TestCase):
         self.assertEqual(response.json["tickets"][0]["id"], 54)
         self.assertIn('WHERE t."userID" = %s', cursor.execute.call_args_list[1].args[0])
         self.assertEqual(cursor.execute.call_args_list[1].args[1], (17,))
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_create_ticket_rejects_an_invalid_priority(self, connect):
+        response = self.client.post(
+            "/api/tickets",
+            json={
+                "title": "Laptop issue",
+                "description": "The laptop will not start.",
+                "categoryId": 1,
+                "priority": "Urgent",
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json["error"], "Choose a valid priority.")
+        connect.assert_not_called()
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_create_ticket_saves_selected_priority(self, connect):
+        self.sign_in_as(17)
+        connection, cursor = self.make_connection((17, 1, "User"))
+        cursor.fetchone.side_effect = [
+            (17, 1, "User"),
+            (1,),
+            (83,),
+            (
+                83,
+                "Laptop issue",
+                "The laptop will not start.",
+                "Hardware",
+                "Computer or laptop",
+                "Open",
+                "High",
+                "Taylor Example",
+                None,
+                None,
+                datetime(2026, 1, 2, tzinfo=timezone.utc),
+                datetime(2026, 1, 2, tzinfo=timezone.utc),
+            ),
+        ]
+        connect.return_value = connection
+
+        response = self.client.post(
+            "/api/tickets",
+            json={
+                "title": "Laptop issue",
+                "description": "The laptop will not start.",
+                "categoryId": 1,
+                "subcategoryId": 2,
+                "priority": "High",
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json["ticket"]["priority"], "High")
+        self.assertIn('"priority"', cursor.execute.call_args_list[2].args[0])
+        self.assertEqual(cursor.execute.call_args_list[2].args[1][-1], "High")
 
     @patch("backend.app.routes.tickets._connect")
     def test_technician_cannot_create_a_request_for_a_requester(self, connect):

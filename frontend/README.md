@@ -20,7 +20,7 @@ npm.cmd run dev
 
 Open the local URL printed by Vite (usually `http://localhost:5173`). Vite proxies `/api` requests to Flask at `http://127.0.0.1:5000`, so the frontend can check the API and database without a separate CORS setup.
 
-Users and technicians can create accounts from the home page. The manager account is created separately using the command in the [backend guide](../backend/README.md); manager access is not available in public registration.
+Users and technicians can create accounts from the home page. Requesters choose a Low, Medium, or High priority when submitting a ticket. The manager account is created separately using the command in the [backend guide](../backend/README.md); manager access is not available in public registration.
 
 Ticket status and assignment changes are recorded in the database ticket history.
 

@@ -17,3 +17,9 @@ psql \
     --username helpdesk_app \
     --dbname "$POSTGRES_DB" \
     --file /database/001_initial_schema.sql
+
+psql \
+    --set=ON_ERROR_STOP=1 \
+    --username helpdesk_app \
+    --dbname "$POSTGRES_DB" \
+    --file /database/002_ticket_priority.sql

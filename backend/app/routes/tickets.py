@@ -44,17 +44,18 @@ def _ticket_json(row):
         "category": row[3],
         "subcategory": row[4],
         "status": row[5],
-        "requester": row[6],
-        "assignedTo": row[7],
-        "assignee": row[8],
-        "createdAt": row[9].isoformat(),
-        "updatedAt": row[10].isoformat(),
+        "priority": row[6],
+        "requester": row[7],
+        "assignedTo": row[8],
+        "assignee": row[9],
+        "createdAt": row[10].isoformat(),
+        "updatedAt": row[11].isoformat(),
     }
 
 
 TICKET_SELECT = """
     SELECT t."ticketID", t."title", t."description", c."categoryName",
-           s."subcategoryName", ts."statusName",
+           s."subcategoryName", ts."statusName", t."priority",
            requester."firstName" || ' ' || requester."lastName",
            t."assignedTo",
            CASE WHEN technician."userID" IS NULL THEN NULL
@@ -166,6 +167,7 @@ def create_ticket():
     description = data.get("description")
     category_id = data.get("categoryId")
     subcategory_id = data.get("subcategoryId")
+    priority = data.get("priority", "Medium")
     if not isinstance(title, str) or not title.strip() or len(title.strip()) > 200:
         return {"error": "Title is required and must be 200 characters or fewer."}, 400
     if not isinstance(description, str) or not description.strip():
@@ -176,6 +178,8 @@ def create_ticket():
         isinstance(subcategory_id, bool) or not isinstance(subcategory_id, int)
     ):
         return {"error": "Choose a valid subcategory."}, 400
+    if not isinstance(priority, str) or priority not in {"Low", "Medium", "High"}:
+        return {"error": "Choose a valid priority."}, 400
 
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -202,13 +206,20 @@ def create_ticket():
             cursor.execute(
                 """
                 INSERT INTO "Ticket"
-                    ("userID", "categoryID", "subcategoryID", "statusID", "title", "description")
-                SELECT %s, %s, %s, ts."statusID", %s, %s
+                    ("userID", "categoryID", "subcategoryID", "statusID", "title", "description", "priority")
+                SELECT %s, %s, %s, ts."statusID", %s, %s, %s
                 FROM "TicketStatus" AS ts
                 WHERE ts."statusName" = 'Open'
                 RETURNING "ticketID"
                 """,
-                (user[0], category_id, subcategory_id, title.strip(), description.strip()),
+                (
+                    user[0],
+                    category_id,
+                    subcategory_id,
+                    title.strip(),
+                    description.strip(),
+                    priority,
+                ),
             )
             created = cursor.fetchone()
             if created is None:

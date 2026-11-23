@@ -27,6 +27,8 @@ The app exposes:
 - `POST /api/tickets/<id>/claim` — lets a Technician claim an unassigned request.
 - `PATCH /api/tickets/<id>` — lets assigned Technicians update status and Managers update status or assignment.
 
+New requests can be assigned Low, Medium, or High priority. Existing tickets receive Medium priority when the priority migration is applied.
+
 Create the one manager account separately (public registration cannot create managers). Run `backend\.venv\Scripts\python.exe -m flask --app backend.run create-manager` from the repository root and follow the prompts. The command refuses to create another manager.
 
 Run the backend tests without needing a running database:
