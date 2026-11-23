@@ -248,6 +248,75 @@ def ticket_options():
     }
 
 
+@tickets_bp.get("/api/tickets/metrics")
+def ticket_metrics():
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            user = _current_user(cursor)
+            if user is None:
+                return {"error": "Sign in to continue."}, 401
+            if user[2] != "Manager":
+                return {"error": "Only managers can view ticket metrics."}, 403
+
+            cursor.execute(
+                """
+                SELECT COUNT(*),
+                       COUNT(*) FILTER (WHERE ts."statusName" = 'Open'),
+                       COUNT(*) FILTER (WHERE ts."statusName" = 'In Progress'),
+                       COUNT(*) FILTER (WHERE ts."statusName" = 'Waiting on Requester'),
+                       COUNT(*) FILTER (
+                           WHERE ts."statusName" IN ('Resolved', 'Closed')
+                       ),
+                       COUNT(*) FILTER (
+                           WHERE t."assignedTo" IS NULL
+                             AND ts."statusName" NOT IN ('Resolved', 'Closed')
+                       ),
+                       AVG(EXTRACT(EPOCH FROM (t."completedAt" - t."createdAt")) / 3600)
+                           FILTER (WHERE t."completedAt" IS NOT NULL)
+                FROM "Ticket" AS t
+                JOIN "TicketStatus" AS ts ON ts."statusID" = t."statusID"
+                """
+            )
+            summary = cursor.fetchone()
+            cursor.execute(
+                """
+                SELECT "priority", COUNT(*)
+                FROM "Ticket"
+                GROUP BY "priority"
+                ORDER BY CASE "priority"
+                    WHEN 'High' THEN 1
+                    WHEN 'Medium' THEN 2
+                    ELSE 3
+                END
+                """
+            )
+            priorities = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT c."categoryName", COUNT(*)
+                FROM "Ticket" AS t
+                JOIN "Category" AS c ON c."categoryID" = t."categoryID"
+                GROUP BY c."categoryName"
+                ORDER BY COUNT(*) DESC, c."categoryName"
+                """
+            )
+            categories = cursor.fetchall()
+
+    return {
+        "total": summary[0],
+        "open": summary[1],
+        "inProgress": summary[2],
+        "waiting": summary[3],
+        "resolved": summary[4],
+        "unassigned": summary[5],
+        "averageResolutionHours": (
+            round(float(summary[6]), 1) if summary[6] is not None else None
+        ),
+        "byPriority": [{"priority": row[0], "count": row[1]} for row in priorities],
+        "byCategory": [{"category": row[0], "count": row[1]} for row in categories],
+    }
+
+
 @tickets_bp.post("/api/tickets")
 def create_ticket():
     data = request.get_json(silent=True)

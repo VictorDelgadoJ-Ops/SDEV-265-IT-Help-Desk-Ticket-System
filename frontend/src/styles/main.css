@@ -1266,7 +1266,7 @@ h2 {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -1285,6 +1285,63 @@ h2 {
   color: #1d2939;
   font-size: 26px;
   font-weight: 650;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 24px;
+}
+
+.metric-breakdown {
+  padding: 17px 19px;
+}
+
+.metric-breakdown h3 {
+  margin: 0 0 15px;
+  font-size: 13px;
+}
+
+.metric-breakdown ul {
+  display: grid;
+  gap: 13px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.metric-row-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  color: #475467;
+  font-size: 11px;
+}
+
+.metric-row-label strong {
+  color: #1d2939;
+}
+
+.metric-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #eef1f6;
+}
+
+.metric-bar span {
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: var(--blue);
+}
+
+.metric-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 @media (max-width: 650px) {
@@ -1361,6 +1418,7 @@ h2 {
   }
 
   .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -1391,6 +1449,10 @@ h2 {
   }
 
   .monitor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metrics-grid {
     grid-template-columns: 1fr;
   }
 

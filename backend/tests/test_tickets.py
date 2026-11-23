@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timezone
+from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 from backend.app import create_app
@@ -193,6 +194,41 @@ class TicketRoutesTests(unittest.TestCase):
         connect.return_value = connection
 
         response = self.client.get("/api/tickets?assignee=unassigned")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(cursor.execute.call_count, 1)
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_manager_can_view_ticket_metrics(self, connect):
+        self.sign_in_as(51)
+        connection, cursor = self.make_connection((51, 3, "Manager"))
+        cursor.fetchone.side_effect = [(51, 3, "Manager"), (12, 4, 3, 2, 3, 5, Decimal("6.25"))]
+        cursor.fetchall.side_effect = [
+            [("High", 4), ("Medium", 6), ("Low", 2)],
+            [("Network", 5), ("Hardware", 4), ("Software", 3)],
+        ]
+        connect.return_value = connection
+
+        response = self.client.get("/api/tickets/metrics")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["total"], 12)
+        self.assertEqual(response.json["open"], 4)
+        self.assertEqual(response.json["inProgress"], 3)
+        self.assertEqual(response.json["waiting"], 2)
+        self.assertEqual(response.json["resolved"], 3)
+        self.assertEqual(response.json["unassigned"], 5)
+        self.assertEqual(response.json["averageResolutionHours"], 6.2)
+        self.assertEqual(response.json["byPriority"][0], {"priority": "High", "count": 4})
+        self.assertEqual(response.json["byCategory"][0], {"category": "Network", "count": 5})
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_requester_cannot_view_manager_metrics(self, connect):
+        self.sign_in_as(17)
+        connection, cursor = self.make_connection((17, 1, "User"))
+        connect.return_value = connection
+
+        response = self.client.get("/api/tickets/metrics")
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(cursor.execute.call_count, 1)

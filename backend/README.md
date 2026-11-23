@@ -22,6 +22,7 @@ The app exposes:
 - `POST /api/auth/login` and `POST /api/auth/logout` — start or end a session.
 - `GET /api/auth/me` — returns the signed-in account.
 - `GET /api/tickets` — returns tickets visible to the signed-in role; supports `search`, `status`, `priority`, `category`, and staff-only `assignee` query filters.
+- `GET /api/tickets/metrics` — returns manager-only ticket counts, resolution time, and priority/category breakdowns.
 - `GET /api/tickets/options` — returns ticket categories and statuses; managers also receive active technicians.
 - `GET /api/tickets/<id>/comments` — returns comments for a ticket the signed-in role can access.
 - `POST /api/tickets/<id>/comments` — adds a comment to an accessible ticket (maximum 2,000 characters).

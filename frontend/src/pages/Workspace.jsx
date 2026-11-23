@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   addTicketComment,
   claimTicket,
   createTicket,
   getTicketComments,
+  getTicketMetrics,
   getTicketOptions,
   getTickets,
   updateTicket,
@@ -208,6 +209,33 @@ function TicketFilters({
         </button>
       </div>
     </form>
+  );
+}
+
+function MetricBreakdown({ title, items, labelField }) {
+  const maxCount = Math.max(1, ...items.map((item) => item.count));
+
+  return (
+    <section className="workspace-card metric-breakdown" aria-label={title}>
+      <h3>{title}</h3>
+      {items.length === 0 ? (
+        <p className="metric-empty">No tickets yet.</p>
+      ) : (
+        <ul>
+          {items.map((item) => (
+            <li key={item[labelField]}>
+              <div className="metric-row-label">
+                <span>{item[labelField]}</span>
+                <strong>{item.count}</strong>
+              </div>
+              <div className="metric-bar" aria-hidden="true">
+                <span style={{ width: `${(item.count / maxCount) * 100}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -478,29 +506,51 @@ export default function Workspace({ user }) {
   const [activeCommentTicketId, setActiveCommentTicketId] = useState(null);
   const [filterDraft, setFilterDraft] = useState(EMPTY_TICKET_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_TICKET_FILTERS);
+  const [metrics, setMetrics] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const rolePages = ROLE_PAGES[user.role] || ROLE_PAGES.User;
   const copy = ROLE_COPY[user.role] || ROLE_COPY.User;
-  const openCount = useMemo(
-    () => tickets.filter((ticket) => !["Resolved", "Closed"].includes(ticket.status)).length,
-    [tickets],
-  );
-
   async function refreshWorkspace(filters = appliedFilters) {
     setError("");
     const ticketResult = await getTickets(filters);
     setTickets(ticketResult.tickets);
   }
 
+  async function refreshManagerMetrics() {
+    if (user.role === "Manager") {
+      setMetrics(await getTicketMetrics());
+    }
+  }
+
   useEffect(() => {
+    let active = true;
     Promise.all([getTickets(), getTicketOptions()])
       .then(([ticketResult, optionResult]) => {
+        if (!active) return;
         setTickets(ticketResult.tickets);
         setOptions(optionResult);
       })
-      .catch((requestError) => setError(requestError.message))
-      .finally(() => setIsLoading(false));
-  }, []);
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    if (user.role === "Manager") {
+      getTicketMetrics()
+        .then((result) => {
+          if (active) setMetrics(result);
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message);
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [user.role]);
 
   async function applyTicketFilters(event) {
     event.preventDefault();
@@ -558,6 +608,7 @@ export default function Workspace({ user }) {
     try {
       await updateTicket(ticket.id, changes);
       await refreshWorkspace();
+      await refreshManagerMetrics();
       setNotice(`REQ-${ticket.id} has been updated.`);
     } catch (requestError) {
       setError(requestError.message);
@@ -615,10 +666,47 @@ export default function Workspace({ user }) {
       ) : page === "overview" && user.role === "Manager" ? (
         <>
           <div className="stat-grid">
-            <article className="stat-card"><span>Total tickets</span><strong>{tickets.length}</strong></article>
-            <article className="stat-card"><span>Needs attention</span><strong>{openCount}</strong></article>
-            <article className="stat-card"><span>Unassigned</span><strong>{tickets.filter((ticket) => ticket.assignedTo === null).length}</strong></article>
+            <article className="stat-card">
+              <span>Total tickets</span>
+              <strong>{metrics ? metrics.total : "—"}</strong>
+            </article>
+            <article className="stat-card">
+              <span>Active queue</span>
+              <strong>
+                {metrics ? metrics.open + metrics.inProgress + metrics.waiting : "—"}
+              </strong>
+            </article>
+            <article className="stat-card">
+              <span>Unassigned active</span>
+              <strong>{metrics ? metrics.unassigned : "—"}</strong>
+            </article>
+            <article className="stat-card">
+              <span>Avg. resolution</span>
+              <strong>
+                {metrics
+                  ? metrics.averageResolutionHours === null
+                    ? "—"
+                    : `${metrics.averageResolutionHours} hrs`
+                  : "—"}
+              </strong>
+            </article>
           </div>
+          {metrics ? (
+            <div className="metrics-grid">
+              <MetricBreakdown
+                items={metrics.byPriority}
+                labelField="priority"
+                title="Tickets by priority"
+              />
+              <MetricBreakdown
+                items={metrics.byCategory}
+                labelField="category"
+                title="Tickets by category"
+              />
+            </div>
+          ) : (
+            <p className="metric-empty" role="status">Ticket metrics are unavailable.</p>
+          )}
           <section className="workspace-section">
             <div className="section-heading">
               <div><p className="eyebrow">LATEST ACTIVITY</p><h2>Recent tickets</h2></div>

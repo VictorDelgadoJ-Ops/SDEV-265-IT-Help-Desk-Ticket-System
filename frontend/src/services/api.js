@@ -79,6 +79,10 @@ export async function getTickets(filters = {}) {
   return request(query ? `/api/tickets?${query}` : "/api/tickets");
 }
 
+export async function getTicketMetrics() {
+  return request("/api/tickets/metrics");
+}
+
 export async function getTicketOptions() {
   return request("/api/tickets/options");
 }
