@@ -26,7 +26,6 @@ The app exposes:
 - `POST /api/tickets` — lets a User submit a request.
 - `POST /api/tickets/<id>/claim` — lets a Technician claim an unassigned request.
 - `PATCH /api/tickets/<id>` — lets assigned Technicians update status and Managers update status or assignment.
-- `GET /api/maintenance/runs` — lets a Manager view recent GitHub Actions validation and dependency-check results.
 
 Create the one manager account separately (public registration cannot create managers). Run `backend\.venv\Scripts\python.exe -m flask --app backend.run create-manager` from the repository root and follow the prompts. The command refuses to create another manager.
 
@@ -37,7 +36,3 @@ backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -t .
 ```
 
 Database-backed routes should use parameterized SQL and continue to enforce role permissions in Flask. Ticket history is recorded by the database trigger when support staff update a ticket.
-
-The [maintenance workflow](../.github/workflows/maintenance.yml) runs on pushes, pull requests, manual dispatch, and daily at 09:00 UTC. It runs backend tests, frontend login validation tests, and the frontend production build, then reports outdated Python and JavaScript packages in the workflow summary. Outdated packages fail their check so they are visible as items needing attention.
-
-The manager dashboard reads the latest workflow results from the private repository. Create a fine-grained GitHub token limited to this repository with **Actions: read-only** permission. Set `GITHUB_MAINTENANCE_TOKEN` in the root `.env` file and keep it out of source control. `GITHUB_MAINTENANCE_REPOSITORY` can override the default `owner/repository` value. Restart Flask after changing `.env`. The token is used only by Flask and is never sent to the browser.

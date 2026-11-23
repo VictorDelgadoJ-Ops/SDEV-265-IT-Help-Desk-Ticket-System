@@ -93,7 +93,3 @@ export async function updateTicket(ticketId, changes) {
     body: JSON.stringify(changes),
   });
 }
-
-export async function getMaintenanceRuns() {
-  return request("/api/maintenance/runs");
-}
