@@ -8,7 +8,7 @@ The database uses PostgreSQL and is designed for the Flask backend. The React fr
 - `"User"`: account names, unique email, role, active state, and password hash. Store a password hash, never a plaintext password.
 - `"Category"` and `"Subcategory"`: ticket categories and their optional subcategories.
 - `"TicketStatus"`: available ticket states.
-- `"Ticket"`: requester, optional assignee, category, optional subcategory, status, description, and timestamps.
+- `"Ticket"`: requester, optional assignee, category, optional subcategory, status, priority, description, and timestamps.
 - `"TicketComment"`: messages on a ticket.
 - `"TicketHistory"`: automatically records ticket creation and changes, with the acting account and before/after values.
 
@@ -19,6 +19,8 @@ Table names use the UML's singular PascalCase names, and columns use camelCase. 
 - **User:** can submit tickets and view their own requests.
 - **Technician:** can view and update tickets, including resolving or closing them.
 - **Manager:** can oversee tickets, assign them to technicians, and review ticket history.
+
+Ticket conversations are stored in `"TicketComment"`. Users may comment on their own requests; Technicians may comment on tickets in their queue; Managers may comment on any ticket.
 
 Enforce these permissions in Flask on every API request; hiding buttons in React is not access control. `"User"."roleID"` references `"Role"`, and Flask decides which actions each role may perform. Public signup may select only `User` or `Technician`; manager accounts are created separately by the backend's one-time manager setup command. Validate that a ticket assignee has the `Technician` role.
 
@@ -46,7 +48,7 @@ Docker Desktop is installed separately from VS Code. Start Docker Desktop and wa
    docker compose ps
    ```
 
-   The database is available on `localhost:5433`. On the first start, Docker creates the `helpdesk_app` login, runs the initial schema, and loads the default ticket categories. The database files persist in a Docker-managed volume when you stop the container.
+   The database is available on `localhost:5433`.    On the first start, Docker creates the `helpdesk_app` login, runs the schema migrations, and loads the default ticket categories. The database files persist in a Docker-managed volume when you stop the container.
 
 3. Use these connection settings for Flask:
 
@@ -68,7 +70,21 @@ Docker Desktop is installed separately from VS Code. Start Docker Desktop and wa
 
    To remove the database and all its saved local data and start over, run `docker compose down -v`. This is destructive.
 
-The schema initialization scripts run only when PostgreSQL creates a new, empty data volume. This initial migration is for a fresh database. If you already initialized an earlier version of the project schema, do not rerun `001_initial_schema.sql` against it: this UML update does not include a data-preserving upgrade migration. Back up any data before upgrading, or use a fresh database if the existing local data is disposable.
+Docker runs schema initialization only when PostgreSQL creates a new, empty data volume. For an existing local database, apply the new migration once from the repository root:
+
+```powershell
+psql -U helpdesk_app -d it_help_desk -f database/migrations/002_ticket_priority.sql
+```
+
+The migration adds ticket priority, guards completed timestamps, and indexes common reporting and filtering fields. Back up important data before applying schema changes.
+
+To load realistic tickets for a class demo, first register at least one User and one Technician account, then run:
+
+```powershell
+psql -U helpdesk_app -d it_help_desk -f database/seeds/demo_tickets.sql
+```
+
+The seed script uses existing accounts, does not create default credentials, and skips demo tickets that already exist.
 
 ## Alternative: install PostgreSQL natively on Windows
 
@@ -84,6 +100,7 @@ The schema initialization scripts run only when PostgreSQL creates a new, empty 
 
    ```powershell
    psql -U helpdesk_app -d it_help_desk -f database/migrations/001_initial_schema.sql
+   psql -U helpdesk_app -d it_help_desk -f database/migrations/002_ticket_priority.sql
    ```
 
    Enter the password you chose when prompted. If `psql` is not recognized, add PostgreSQL's `bin` folder to your PATH or run `psql.exe` using its full path.

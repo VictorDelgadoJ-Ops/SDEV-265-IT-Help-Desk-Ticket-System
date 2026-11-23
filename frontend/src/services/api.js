@@ -1,13 +1,13 @@
 async function checkHealth(path) {
+  const startedAt = performance.now();
   try {
     const response = await fetch(path);
-    if (!response.ok) {
-      return "offline";
-    }
-
-    return "online";
+    return {
+      status: response.ok ? "online" : "offline",
+      latencyMs: Math.round(performance.now() - startedAt),
+    };
   } catch {
-    return "offline";
+    return { status: "offline", latencyMs: null };
   }
 }
 
@@ -34,7 +34,7 @@ export async function getServiceStatuses() {
     checkHealth("/api/health/database"),
   ]);
 
-  return { backend, database };
+  return { backend, database, checkedAt: new Date().toISOString() };
 }
 
 export async function getCurrentUser() {
@@ -66,4 +66,52 @@ export async function register(account) {
 
 export async function logout() {
   return request("/api/auth/logout", { method: "POST" });
+}
+
+export async function getTickets(filters = {}) {
+  const searchParams = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (typeof value === "string" && value.trim()) {
+      searchParams.set(key, value.trim());
+    }
+  });
+  const query = searchParams.toString();
+  return request(query ? `/api/tickets?${query}` : "/api/tickets");
+}
+
+export async function getTicketMetrics() {
+  return request("/api/tickets/metrics");
+}
+
+export async function getTicketOptions() {
+  return request("/api/tickets/options");
+}
+
+export async function createTicket(ticket) {
+  return request("/api/tickets", {
+    method: "POST",
+    body: JSON.stringify(ticket),
+  });
+}
+
+export async function claimTicket(ticketId) {
+  return request(`/api/tickets/${ticketId}/claim`, { method: "POST" });
+}
+
+export async function updateTicket(ticketId, changes) {
+  return request(`/api/tickets/${ticketId}`, {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
+}
+
+export async function getTicketComments(ticketId) {
+  return request(`/api/tickets/${ticketId}/comments`);
+}
+
+export async function addTicketComment(ticketId, text) {
+  return request(`/api/tickets/${ticketId}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
 }
