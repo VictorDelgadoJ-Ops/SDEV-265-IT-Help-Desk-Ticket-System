@@ -3,6 +3,8 @@ from flask import Blueprint, current_app, request, session
 
 
 tickets_bp = Blueprint("tickets", __name__)
+TICKET_PRIORITIES = {"Low", "Medium", "High"}
+TICKET_STATUSES = {"Open", "In Progress", "Waiting on Requester", "Resolved", "Closed"}
 
 
 def _connect():
@@ -117,24 +119,74 @@ def list_tickets():
             if user is None:
                 return {"error": "Sign in to continue."}, 401
 
+            conditions = []
+            parameters = []
             if user[2] == "User":
-                cursor.execute(
-                    TICKET_SELECT + ' WHERE t."userID" = %s ORDER BY t."updatedAt" DESC',
-                    (user[0],),
-                )
+                conditions.append('t."userID" = %s')
+                parameters.append(user[0])
             elif user[2] == "Technician":
-                cursor.execute(
-                    TICKET_SELECT
-                    + ' WHERE (t."assignedTo" IS NULL'
+                conditions.append(
+                    '((t."assignedTo" IS NULL'
                     ' AND ts."statusName" NOT IN (\'Resolved\', \'Closed\'))'
-                    ' OR t."assignedTo" = %s'
-                    ' ORDER BY t."updatedAt" DESC',
-                    (user[0],),
+                    ' OR t."assignedTo" = %s)'
                 )
-            elif user[2] == "Manager":
-                cursor.execute(TICKET_SELECT + ' ORDER BY t."updatedAt" DESC')
-            else:
+                parameters.append(user[0])
+            elif user[2] != "Manager":
                 return {"error": "Your account cannot access tickets."}, 403
+
+            search = request.args.get("search", "").strip()
+            status = request.args.get("status", "").strip()
+            priority = request.args.get("priority", "").strip()
+            category = request.args.get("category", "").strip()
+            assignee = request.args.get("assignee", "").strip()
+
+            if len(search) > 100:
+                return {"error": "Search must be 100 characters or fewer."}, 400
+            if status and status not in TICKET_STATUSES:
+                return {"error": "Choose a valid ticket status."}, 400
+            if priority and priority not in TICKET_PRIORITIES:
+                return {"error": "Choose a valid priority."}, 400
+            if len(category) > 100:
+                return {"error": "Category must be 100 characters or fewer."}, 400
+
+            if search:
+                conditions.append('(t."title" ILIKE %s OR t."description" ILIKE %s)')
+                search_pattern = f"%{search}%"
+                parameters.extend((search_pattern, search_pattern))
+            if status:
+                conditions.append('ts."statusName" = %s')
+                parameters.append(status)
+            if priority:
+                conditions.append('t."priority" = %s')
+                parameters.append(priority)
+            if category:
+                conditions.append('c."categoryName" = %s')
+                parameters.append(category)
+            if assignee:
+                if user[2] == "User":
+                    return {"error": "Only support staff can filter by assignee."}, 403
+                if assignee == "unassigned":
+                    conditions.append('t."assignedTo" IS NULL')
+                elif user[2] == "Technician":
+                    if assignee != "mine":
+                        return {"error": "Technicians can only filter their own assignments."}, 403
+                    conditions.append('t."assignedTo" = %s')
+                    parameters.append(user[0])
+                else:
+                    try:
+                        assignee_id = int(assignee)
+                    except ValueError:
+                        return {"error": "Choose a valid technician."}, 400
+                    if not 1 <= assignee_id <= 9_223_372_036_854_775_807:
+                        return {"error": "Choose a valid technician."}, 400
+                    conditions.append('t."assignedTo" = %s')
+                    parameters.append(assignee_id)
+
+            query = TICKET_SELECT
+            if conditions:
+                query += " WHERE " + " AND ".join(conditions)
+            query += ' ORDER BY t."updatedAt" DESC'
+            cursor.execute(query, tuple(parameters))
             tickets = [_ticket_json(row) for row in cursor.fetchall()]
 
     return {"tickets": tickets}

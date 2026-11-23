@@ -154,6 +154,50 @@ class TicketRoutesTests(unittest.TestCase):
         self.assertEqual(cursor.execute.call_count, 2)
 
     @patch("backend.app.routes.tickets._connect")
+    def test_manager_ticket_filters_are_parameterized_and_composable(self, connect):
+        self.sign_in_as(51)
+        connection, cursor = self.make_connection((51, 3, "Manager"))
+        connect.return_value = connection
+
+        response = self.client.get(
+            "/api/tickets?search=wifi&status=Open&priority=High"
+            "&category=Network&assignee=unassigned"
+        )
+
+        query, parameters = cursor.execute.call_args_list[1].args
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('t."title" ILIKE %s OR t."description" ILIKE %s', query)
+        self.assertIn('ts."statusName" = %s', query)
+        self.assertIn('t."priority" = %s', query)
+        self.assertIn('c."categoryName" = %s', query)
+        self.assertIn('t."assignedTo" IS NULL', query)
+        self.assertNotIn("wifi", query)
+        self.assertEqual(parameters, ("%wifi%", "%wifi%", "Open", "High", "Network"))
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_ticket_list_rejects_an_invalid_priority_filter(self, connect):
+        self.sign_in_as(51)
+        connection, cursor = self.make_connection((51, 3, "Manager"))
+        connect.return_value = connection
+
+        response = self.client.get("/api/tickets?priority=Urgent")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json["error"], "Choose a valid priority.")
+        self.assertEqual(cursor.execute.call_count, 1)
+
+    @patch("backend.app.routes.tickets._connect")
+    def test_requester_cannot_filter_by_assignee(self, connect):
+        self.sign_in_as(17)
+        connection, cursor = self.make_connection((17, 1, "User"))
+        connect.return_value = connection
+
+        response = self.client.get("/api/tickets?assignee=unassigned")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(cursor.execute.call_count, 1)
+
+    @patch("backend.app.routes.tickets._connect")
     def test_create_comment_requires_nonempty_text(self, connect):
         response = self.client.post("/api/tickets/54/comments", json={"text": "  "})
 

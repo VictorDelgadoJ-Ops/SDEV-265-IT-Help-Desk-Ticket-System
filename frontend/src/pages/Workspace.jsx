@@ -40,6 +40,13 @@ const ROLE_COPY = {
   },
 };
 const PRIORITIES = ["Low", "Medium", "High"];
+const EMPTY_TICKET_FILTERS = {
+  search: "",
+  status: "",
+  priority: "",
+  category: "",
+  assignee: "",
+};
 
 function formatDate(value) {
   return new Date(value).toLocaleString(undefined, {
@@ -125,6 +132,82 @@ function TicketConversation({ ticketId }) {
         </button>
       </form>
     </section>
+  );
+}
+
+function TicketFilters({
+  draft,
+  setDraft,
+  statuses,
+  categories,
+  technicians,
+  user,
+  onApply,
+  onClear,
+}) {
+  function updateField(event) {
+    const { name, value } = event.target;
+    setDraft((current) => ({ ...current, [name]: value }));
+  }
+
+  return (
+    <form className="ticket-filters" onSubmit={onApply}>
+      <label>
+        Search tickets
+        <input
+          maxLength="100"
+          name="search"
+          onChange={updateField}
+          placeholder="Search title or description"
+          value={draft.search}
+        />
+      </label>
+      <label>
+        Status
+        <select name="status" onChange={updateField} value={draft.status}>
+          <option value="">All statuses</option>
+          {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
+        </select>
+      </label>
+      <label>
+        Priority
+        <select name="priority" onChange={updateField} value={draft.priority}>
+          <option value="">All priorities</option>
+          {PRIORITIES.map((priority) => (
+            <option key={priority} value={priority}>{priority}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Category
+        <select name="category" onChange={updateField} value={draft.category}>
+          <option value="">All categories</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.name}>{category.name}</option>
+          ))}
+        </select>
+      </label>
+      {user.role !== "User" && (
+        <label>
+          Assignee
+          <select name="assignee" onChange={updateField} value={draft.assignee}>
+            <option value="">All assignees</option>
+            <option value="unassigned">Unassigned</option>
+            {user.role === "Technician" ? (
+              <option value="mine">Assigned to me</option>
+            ) : technicians.map((technician) => (
+              <option key={technician.id} value={technician.id}>{technician.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="ticket-filter-actions">
+        <button className="primary-button compact-button" type="submit">Apply filters</button>
+        <button className="secondary-button compact-button" onClick={onClear} type="button">
+          Clear
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -393,6 +476,8 @@ export default function Workspace({ user }) {
   const [notice, setNotice] = useState("");
   const [busyTicketId, setBusyTicketId] = useState(null);
   const [activeCommentTicketId, setActiveCommentTicketId] = useState(null);
+  const [filterDraft, setFilterDraft] = useState(EMPTY_TICKET_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState(EMPTY_TICKET_FILTERS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const rolePages = ROLE_PAGES[user.role] || ROLE_PAGES.User;
   const copy = ROLE_COPY[user.role] || ROLE_COPY.User;
@@ -401,25 +486,50 @@ export default function Workspace({ user }) {
     [tickets],
   );
 
-  async function refreshWorkspace() {
+  async function refreshWorkspace(filters = appliedFilters) {
     setError("");
-    const [ticketResult, optionResult] = await Promise.all([getTickets(), getTicketOptions()]);
+    const ticketResult = await getTickets(filters);
     setTickets(ticketResult.tickets);
-    setOptions(optionResult);
   }
 
   useEffect(() => {
-    refreshWorkspace()
+    Promise.all([getTickets(), getTicketOptions()])
+      .then(([ticketResult, optionResult]) => {
+        setTickets(ticketResult.tickets);
+        setOptions(optionResult);
+      })
       .catch((requestError) => setError(requestError.message))
       .finally(() => setIsLoading(false));
   }, []);
+
+  async function applyTicketFilters(event) {
+    event.preventDefault();
+    setAppliedFilters(filterDraft);
+    try {
+      await refreshWorkspace(filterDraft);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
+  async function clearTicketFilters() {
+    setFilterDraft(EMPTY_TICKET_FILTERS);
+    setAppliedFilters(EMPTY_TICKET_FILTERS);
+    try {
+      await refreshWorkspace(EMPTY_TICKET_FILTERS);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
 
   async function handleCreate(ticket) {
     setIsSubmitting(true);
     setNotice("");
     try {
       await createTicket(ticket);
-      await refreshWorkspace();
+      setFilterDraft(EMPTY_TICKET_FILTERS);
+      setAppliedFilters(EMPTY_TICKET_FILTERS);
+      await refreshWorkspace(EMPTY_TICKET_FILTERS);
       setPage("tickets");
       setNotice("Your request has been submitted.");
     } finally {
@@ -537,6 +647,16 @@ export default function Workspace({ user }) {
             </div>
             <span className="ticket-count">{tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}</span>
           </div>
+          <TicketFilters
+            categories={options.categories}
+            draft={filterDraft}
+            onApply={applyTicketFilters}
+            onClear={clearTicketFilters}
+            setDraft={setFilterDraft}
+            statuses={options.statuses}
+            technicians={options.technicians}
+            user={user}
+          />
           <TicketList
             activeCommentTicketId={activeCommentTicketId}
             busyTicketId={busyTicketId}

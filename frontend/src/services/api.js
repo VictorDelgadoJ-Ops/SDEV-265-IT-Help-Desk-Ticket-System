@@ -68,8 +68,15 @@ export async function logout() {
   return request("/api/auth/logout", { method: "POST" });
 }
 
-export async function getTickets() {
-  return request("/api/tickets");
+export async function getTickets(filters = {}) {
+  const searchParams = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (typeof value === "string" && value.trim()) {
+      searchParams.set(key, value.trim());
+    }
+  });
+  const query = searchParams.toString();
+  return request(query ? `/api/tickets?${query}` : "/api/tickets");
 }
 
 export async function getTicketOptions() {
