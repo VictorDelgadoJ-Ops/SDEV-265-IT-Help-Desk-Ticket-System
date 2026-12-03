@@ -21,3 +21,13 @@ The script opens the website at `http://localhost:5173` and leaves the Flask and
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start-help-desk.ps1
 ```
+
+## Start the website on macOS
+
+After Docker Desktop is installed and the project has been set up, start the database, Flask API, and website with one command from the repository folder in Terminal:
+
+```bash
+bash start-help-desk.sh
+```
+
+The script opens Docker Desktop if it is not already running, then opens the website at `http://localhost:5173`. Flask and the frontend run in the same Terminal window instead of separate windows; press `Ctrl+C` there to stop them. To stop the database as well, run `docker compose down`.
