@@ -19,6 +19,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Install Heroku CLI
+        run: |
+          curl --fail --silent --show-error https://cli-assets.heroku.com/install-ubuntu.sh --output /tmp/install-heroku.sh
+          sh /tmp/install-heroku.sh
+          heroku --version
+
       - name: Deploy app to Heroku
         uses: akhileshns/heroku-deploy@v3.14.15
         with:
