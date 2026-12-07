@@ -2,20 +2,15 @@ import psycopg
 from flask import Blueprint, current_app, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from ..database import connect_database
+
 
 auth_bp = Blueprint("auth", __name__)
 PUBLIC_ROLES = {"User", "Technician"}
 
 
 def _connect():
-    return psycopg.connect(
-        host=current_app.config["DB_HOST"],
-        port=current_app.config["DB_PORT"],
-        dbname=current_app.config["DB_NAME"],
-        user=current_app.config["DB_USER"],
-        password=current_app.config["DB_PASSWORD"],
-        connect_timeout=3,
-    )
+    return connect_database(current_app.config)
 
 
 def _user_json(row):

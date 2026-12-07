@@ -26,7 +26,7 @@ class HealthRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json, {"status": "ok"})
 
-    @patch("backend.app.routes.health.psycopg.connect")
+    @patch("backend.app.database.psycopg.connect")
     def test_database_health_when_connected(self, connect):
         connection = MagicMock()
         cursor = MagicMock()
@@ -48,7 +48,7 @@ class HealthRoutesTests(unittest.TestCase):
         )
         cursor.execute.assert_called_once_with("SELECT 1")
 
-    @patch("backend.app.routes.health.psycopg.connect", side_effect=psycopg.OperationalError("unavailable"))
+    @patch("backend.app.database.psycopg.connect", side_effect=psycopg.OperationalError("unavailable"))
     def test_database_health_when_connection_fails(self, _connect):
         response = self.client.get("/api/health/database")
 

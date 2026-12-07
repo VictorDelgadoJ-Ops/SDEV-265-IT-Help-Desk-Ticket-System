@@ -1,3 +1,4 @@
+#!/bin/sh
 set -eu
 
 : "${HELPDESK_DB_PASSWORD:?HELPDESK_DB_PASSWORD must be set}"

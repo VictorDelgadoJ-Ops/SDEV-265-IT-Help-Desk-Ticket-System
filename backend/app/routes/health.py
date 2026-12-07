@@ -1,6 +1,8 @@
 import psycopg
 from flask import Blueprint, current_app
 
+from ..database import connect_database
+
 
 health_bp = Blueprint("health", __name__)
 
@@ -13,14 +15,7 @@ def health():
 @health_bp.get("/api/health/database")
 def database_health():
     try:
-        with psycopg.connect(
-            host=current_app.config["DB_HOST"],
-            port=current_app.config["DB_PORT"],
-            dbname=current_app.config["DB_NAME"],
-            user=current_app.config["DB_USER"],
-            password=current_app.config["DB_PASSWORD"],
-            connect_timeout=3,
-        ) as connection:
+        with connect_database(current_app.config) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
                 cursor.fetchone()

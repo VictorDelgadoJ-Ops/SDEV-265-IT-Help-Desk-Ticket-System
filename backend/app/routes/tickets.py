@@ -1,6 +1,8 @@
 import psycopg
 from flask import Blueprint, current_app, request, session
 
+from ..database import connect_database
+
 
 tickets_bp = Blueprint("tickets", __name__)
 TICKET_PRIORITIES = {"Low", "Medium", "High"}
@@ -8,14 +10,7 @@ TICKET_STATUSES = {"Open", "In Progress", "Waiting on Requester", "Resolved", "C
 
 
 def _connect():
-    return psycopg.connect(
-        host=current_app.config["DB_HOST"],
-        port=current_app.config["DB_PORT"],
-        dbname=current_app.config["DB_NAME"],
-        user=current_app.config["DB_USER"],
-        password=current_app.config["DB_PASSWORD"],
-        connect_timeout=3,
-    )
+    return connect_database(current_app.config)
 
 
 def _current_user(cursor):

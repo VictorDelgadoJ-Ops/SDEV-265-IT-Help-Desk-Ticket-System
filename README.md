@@ -8,6 +8,18 @@ See [backend/README.md](backend/README.md) for running the Flask backend and che
 
 See [frontend/README.md](frontend/README.md) for starting the React frontend and checking the backend/database status.
 
+## Heroku CI/CD
+
+The GitHub Actions workflow in `.github/workflows/heroku.yml` deploys the repository as one Heroku container when changes to `backend/`, `frontend/`, `Dockerfile`, `.dockerignore`, or the workflow are pushed to `main`. The root `Dockerfile` builds the React frontend and packages it with the Flask API; Flask serves the built frontend and API from the same app. The workflow does not run tests.
+
+Before deploying, add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `HEROKU_API_KEY`
+- `HEROKU_APP_NAME`
+- `HEROKU_EMAIL`
+
+The workflow deploys with Heroku's `container` stack. Attach a Heroku Postgres add-on to the app; the app reads its `DATABASE_URL` automatically. Apply the SQL files in `database/migrations/` to the new database in filename order before using database-backed routes. Set a stable `FLASK_SECRET_KEY` in the Heroku app's config vars. Database migrations are not run automatically during deployment.
+
 ## Start the website on Windows
 
 After Docker Desktop is running and the project has been set up, start the database, Flask API, and website with one command from the repository folder in PowerShell:

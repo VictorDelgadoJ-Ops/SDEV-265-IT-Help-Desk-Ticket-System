@@ -3,11 +3,13 @@ import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, abort, send_from_directory
 import click
 import psycopg
 from werkzeug.security import generate_password_hash
+from werkzeug.utils import safe_join
 
+from .database import connect_database
 from .routes.auth import auth_bp
 from .routes.health import health_bp
 from .routes.tickets import tickets_bp
@@ -24,10 +26,12 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "").lower() == "true",
         DB_HOST=os.getenv("DB_HOST", "localhost"),
-        DB_PORT=int(os.getenv("DB_PORT", "5433")),
+        DB_PORT=int(os.getenv("DB_PORT", os.getenv("POSTGRES_PORT", "5433"))),
         DB_NAME=os.getenv("DB_NAME", "it_help_desk"),
         DB_USER=os.getenv("DB_USER", "helpdesk_app"),
         DB_PASSWORD=os.getenv("HELPDESK_DB_PASSWORD", ""),
+        DATABASE_URL=os.getenv("DATABASE_URL"),
+        FRONTEND_DIST=str(project_root / "frontend" / "dist"),
     )
     if test_config is not None:
         app.config.update(test_config)
@@ -51,14 +55,7 @@ def create_app(test_config=None):
             )
 
         try:
-            with psycopg.connect(
-                host=app.config["DB_HOST"],
-                port=app.config["DB_PORT"],
-                dbname=app.config["DB_NAME"],
-                user=app.config["DB_USER"],
-                password=app.config["DB_PASSWORD"],
-                connect_timeout=3,
-            ) as connection:
+            with connect_database(app.config) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT pg_advisory_xact_lock(265, 1)")
                     cursor.execute(
@@ -103,4 +100,23 @@ def create_app(test_config=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(tickets_bp)
+
+    frontend_dist = Path(app.config["FRONTEND_DIST"])
+    if frontend_dist.is_dir():
+
+        @app.get("/")
+        def frontend_index():
+            return send_from_directory(frontend_dist, "index.html")
+
+        @app.get("/<path:path>")
+        def frontend_assets(path):
+            if path == "api" or path.startswith("api/"):
+                abort(404)
+
+            asset_path = safe_join(str(frontend_dist), path)
+            if asset_path and Path(asset_path).is_file():
+                return send_from_directory(frontend_dist, path)
+
+            return send_from_directory(frontend_dist, "index.html")
+
     return app
