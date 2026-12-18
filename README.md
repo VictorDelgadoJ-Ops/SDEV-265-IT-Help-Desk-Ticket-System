@@ -1,12 +1,131 @@
 # SDEV-265 IT Help Desk Ticket System
 
-This repository contains our SDEV-265 college group project. We are developing an IT Help Desk Ticket System to help members of our college community submit and track IT support requests. The planned stack is a React frontend and a Python Flask backend, with PostgreSQL for local development.
+This repository contains our SDEV-265 college group project: an IT Help Desk Ticket System for submitting and tracking IT support requests. It uses a React frontend, a Python Flask API, and PostgreSQL for local development.
 
-See [database/README.md](database/README.md) for the PostgreSQL schema and local setup instructions. The frontend should communicate with the database through the Flask backend.
+The browser communicates with PostgreSQL through the Flask API; it does not connect to the database directly. This guide covers local setup, startup, health checks, tests, and shutdown. See [database/README.md](database/README.md), [backend/README.md](backend/README.md), and [frontend/README.md](frontend/README.md) for component details. Project changes are summarized in [COMMIT_LOG.md](COMMIT_LOG.md).
 
-See [backend/README.md](backend/README.md) for running the Flask backend and checking its PostgreSQL connection. Project changes are summarized in [COMMIT_LOG.md](COMMIT_LOG.md).
+## Run locally on Windows
 
-See [frontend/README.md](frontend/README.md) for starting the React frontend and checking the backend/database status.
+### Requirements
+
+- Windows 10 or later, with this repository opened in PowerShell or VS Code.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) running with its Linux container engine.
+- Python 3 and the Python launcher (`py`).
+- Node.js and npm.
+
+### First-time setup
+
+1. In the repository root, create the local environment file:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Edit `.env` and replace `POSTGRES_ADMIN_PASSWORD` and `HELPDESK_DB_PASSWORD` with local passwords. Keep `.env` private; it is ignored by Git. Optionally replace `FLASK_SECRET_KEY` with a stable random value:
+
+   ```powershell
+   py -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+2. Create the backend virtual environment and install its dependencies:
+
+   ```powershell
+   py -m venv backend\.venv
+   backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+   ```
+
+3. Install frontend dependencies:
+
+   ```powershell
+   Set-Location frontend
+   npm.cmd install
+   Set-Location ..
+   ```
+
+### Start the application
+
+Start Docker Desktop and wait for it to finish starting. Then, from the repository root, start the app:
+
+```powershell
+.\start-help-desk.ps1
+```
+
+The script starts PostgreSQL with Docker Compose, launches the Flask API and Vite frontend if they are not already running, waits for the health endpoints, and opens the website. If PowerShell blocks the script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-help-desk.ps1
+```
+
+Open [http://localhost:5173](http://localhost:5173) if it does not open automatically. Register a User or Technician account from the home page. To create the one Manager account, run this once from the repository root and follow the prompts:
+
+```powershell
+backend\.venv\Scripts\python.exe -m flask --app backend.run create-manager
+```
+
+### Check application health
+
+The home page includes an **Infrastructure health** panel. It checks the Flask API and PostgreSQL, shows response times and recent checks, and refreshes automatically. Select **Run checks** to refresh it manually. A healthy local setup displays **2/2 services online**, with both services marked **Connected**.
+
+You can also check each service from PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:5000/api/health
+Invoke-RestMethod http://localhost:5000/api/health/database
+docker compose ps
+docker compose exec -T db pg_isready -U postgres -d it_help_desk
+```
+
+Expected API responses are `{"status":"ok"}` and `{"status":"ok","database":"connected"}`. The database container should report `healthy`. The UI is at `http://localhost:5173`; Flask API and database health endpoints are at `http://localhost:5000/api/health` and `http://localhost:5000/api/health/database`.
+
+If the database check returns HTTP 503, confirm Docker Desktop is running and check `docker compose ps` and `docker compose logs db`. Confirm the `HELPDESK_DB_PASSWORD` in `.env` matches the value used when the database volume was first initialized. If you change database passwords after initialization, the existing volume does not automatically recreate its database user.
+
+### Run tests and build
+
+Run the backend unit tests and frontend-serving tests from the repository root:
+
+```powershell
+backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -t .
+backend\.venv\Scripts\python.exe -m unittest discover -s frontend\tests
+```
+
+Build the production frontend bundle:
+
+```powershell
+Set-Location frontend
+npm.cmd run build
+Set-Location ..
+```
+
+The latest test summary and live health-check screenshot are in [test-results/TEST_REPORT.md](test-results/TEST_REPORT.md) and [test-results/live-health-check.png](test-results/live-health-check.png).
+
+### Stop the application
+
+Close the Flask and frontend PowerShell windows opened by the startup script to stop those processes. Stop PostgreSQL from the repository root:
+
+```powershell
+docker compose down
+```
+
+This keeps the database volume and its data for the next run. Do not add `-v` unless you intend to delete the saved local database.
+
+## Run locally on macOS
+
+Install Docker Desktop, Python 3, Node.js, and npm. From the repository root, create the environment file, replace the example database passwords, and install the app dependencies:
+
+```bash
+cp .env.example .env
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+npm --prefix frontend install
+```
+
+Start the application with:
+
+```bash
+bash start-help-desk.sh
+```
+
+The script starts Docker Desktop if needed, then starts PostgreSQL, Flask, and the frontend and opens the website at `http://localhost:5173`. Flask and the frontend run in the same Terminal window; press `Ctrl+C` there to stop them. Stop the database with `docker compose down`. For the health checks above, use `curl http://localhost:5000/api/health` and `curl http://localhost:5000/api/health/database`. Run the Python unit tests with `backend/.venv/bin/python -m unittest discover -s backend/tests -t .` and `backend/.venv/bin/python -m unittest discover -s frontend/tests`. Build the frontend with `npm --prefix frontend run build`.
 
 ## Heroku CI/CD
 
@@ -19,27 +138,3 @@ Before deploying, add these repository secrets under **Settings → Secrets and 
 - `HEROKU_EMAIL`
 
 The workflow deploys with Heroku's `container` stack. Attach a Heroku Postgres add-on to the app; the app reads its `DATABASE_URL` automatically. Apply the SQL files in `database/migrations/` to the new database in filename order before using database-backed routes. Set a stable `FLASK_SECRET_KEY` in the Heroku app's config vars. Database migrations are not run automatically during deployment.
-
-## Start the website on Windows
-
-After Docker Desktop is running and the project has been set up, start the database, Flask API, and website with one command from the repository folder in PowerShell:
-
-```powershell
-.\start-help-desk.ps1
-```
-
-The script opens the website at `http://localhost:5173` and leaves the Flask and frontend terminal windows open so their logs are visible. If PowerShell blocks the script, run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\start-help-desk.ps1
-```
-
-## Start the website on macOS
-
-After Docker Desktop is installed and the project has been set up, start the database, Flask API, and website with one command from the repository folder in Terminal:
-
-```bash
-bash start-help-desk.sh
-```
-
-The script opens Docker Desktop if it is not already running, then opens the website at `http://localhost:5173`. Flask and the frontend run in the same Terminal window instead of separate windows; press `Ctrl+C` there to stop them. To stop the database as well, run `docker compose down`.
