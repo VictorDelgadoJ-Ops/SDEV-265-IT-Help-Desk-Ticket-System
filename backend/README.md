@@ -38,7 +38,7 @@ Run the backend and frontend-serving tests without needing a running database:
 
 ```powershell
 backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -t .
-backend\.venv\Scripts\python.exe -m unittest discover -s frontend\tests -t .
+backend\.venv\Scripts\python.exe -m unittest discover -s frontend\tests
 ```
 
 Database-backed routes should use parameterized SQL and continue to enforce role permissions in Flask. Ticket history is recorded by the database trigger when support staff update a ticket.
