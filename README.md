@@ -137,4 +137,18 @@ Before deploying, add these repository secrets under **Settings → Secrets and 
 - `HEROKU_APP_NAME`
 - `HEROKU_EMAIL`
 
-The workflow deploys with Heroku's `container` stack. Attach a Heroku Postgres add-on to the app; the app reads its `DATABASE_URL` automatically. Apply the SQL files in `database/migrations/` to the new database in filename order before using database-backed routes. Set a stable `FLASK_SECRET_KEY` in the Heroku app's config vars. Database migrations are not run automatically during deployment.
+The workflow deploys with Heroku's `container` stack. Attach a Heroku Postgres add-on to the app; the app reads its `DATABASE_URL` automatically. Apply the SQL files in `database/migrations/` to the new database in filename order before using database-backed routes. Database migrations are not run automatically during deployment. Set a stable `FLASK_SECRET_KEY` in the Heroku app's config vars.
+
+After deploying and applying the migrations, create the manager account from a terminal logged in to the Heroku CLI:
+
+```powershell
+heroku run -a YOUR_HEROKU_APP_NAME python -m flask --app backend.run create-manager
+```
+
+Follow the prompts to enter the manager's details and password. The command stores a password hash and refuses to create another manager. Do not put an account password in a SQL seed file.
+
+For local development, run this from the repository root after setting up the backend virtual environment and database:
+
+```powershell
+backend\.venv\Scripts\python.exe -m flask --app backend.run create-manager
+```
