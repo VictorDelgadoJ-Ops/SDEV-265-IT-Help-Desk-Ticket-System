@@ -26,7 +26,7 @@ Alternatively, for testing purposes you can login with a already existing test u
 ### Manager Test Account
 
 Manager accounts can't be created through the sign-up page. They are set up by an
-administrator directly in the database. To let reviewers test manager features,
+administrator directly in the database. To allow to test manager features,
 the team created this demo account:
 
 | | |
