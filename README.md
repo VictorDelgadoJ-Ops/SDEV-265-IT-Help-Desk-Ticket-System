@@ -4,6 +4,31 @@ This repository contains our SDEV-265 college group project: an IT Help Desk Tic
 
 The browser communicates with PostgreSQL through the Flask API; it does not connect to the database directly. This guide covers local setup, startup, health checks, tests, and shutdown. See [database/README.md](database/README.md), [backend/README.md](backend/README.md), and [frontend/README.md](frontend/README.md) for component details. Project changes are summarized in [COMMIT_LOG.md](COMMIT_LOG.md).
 
+## View and Use Application via Heroku
+
+Our application is deployed on Heroku and can be used in the browser with no local setup:
+
+- [To open up website go to](https://sdev-265-it-help-desk-ticket-68ee6fa1f83e.herokuapp.com/)
+
+### Getting Started
+
+1. Open the link above.
+2. Select **Sign Up** to create a new account as a **User** or a **Technician**.
+3. Log in with your new account.
+
+### Manager Test Account
+
+Manager accounts can't be created through the sign-up page. They are set up by an
+administrator directly in the database. To let reviewers test manager features,
+the team created this demo account:
+
+| Field | Value |
+|-------|-------|
+| **Email** | `manageremail@email.com` |
+| **Password** | `password123` |
+
+> Warning: This account is for demonstration and grading purposes only.
+
 ## Run locally on Windows
 
 ### Requirements
