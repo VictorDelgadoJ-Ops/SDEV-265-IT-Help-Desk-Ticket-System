@@ -96,7 +96,13 @@ npm.cmd run build
 Set-Location ..
 ```
 
-The latest test summary and live health-check screenshot are in [test-results/TEST_REPORT.md](test-results/TEST_REPORT.md) and [test-results/live-health-check.png](test-results/live-health-check.png).
+### Test results and screenshots
+
+The test evidence is stored in [`test-results/`](test-results/):
+
+- [Screenshot gallery](test-results/Screenshots/) — nine screenshots of the hosted application's pages and workflows.
+- [Local health-check screenshot](test-results/live-health-check.png) — the local application with both health checks online.
+- [Test summary](test-results/TEST_REPORT.md) and [raw test log](test-results/test-run.log) — automated test, build, and health-check results.
 
 ### Stop the application
 
