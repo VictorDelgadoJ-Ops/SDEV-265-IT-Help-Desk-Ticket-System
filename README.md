@@ -29,6 +29,8 @@ Manager accounts can't be created through the sign-up page. They are set up by a
 administrator directly in the database. To let reviewers test manager features,
 the team created this demo account:
 
+| | |
+|---|---|
 | **Email** | `manageremail@email.com` |
 | **Password** | `password123` |
 
