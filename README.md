@@ -8,13 +8,21 @@ The browser communicates with PostgreSQL through the Flask API; it does not conn
 
 Our application is deployed on Heroku and can be used in the browser with no local setup:
 
-- [To open up website go to](https://sdev-265-it-help-desk-ticket-68ee6fa1f83e.herokuapp.com/)
+- [Click here to access](https://sdev-265-it-help-desk-ticket-68ee6fa1f83e.herokuapp.com/)
 
 ### Getting Started
 
 1. Open the link above.
-2. Select **Sign Up** to create a new account as a **User** or a **Technician**.
+2. Select **Sign Up** to create a new account as a **User** or a **Technician**. (there are already a few existing user and tech accounts)
 3. Log in with your new account.
+
+Alternatively, for testing purposes you can login with a already existing test user or technician account
+
+| Role | Email | Password |
+|------|-------|----------|
+| **Manager** | `manageremail@email.com` | `password123` |
+| **Technician** | `tech1@test.com` | `techtest` |
+| **User** | `user@test.com` | `usertest` |
 
 ### Manager Test Account
 
@@ -27,7 +35,7 @@ the team created this demo account:
 | **Email** | `manageremail@email.com` |
 | **Password** | `password123` |
 
-> Warning: This account is for demonstration and grading purposes only.
+> Warning: All existing account info is provided for demonstration and grading purposes only.
 
 ## Run locally on Windows
 
