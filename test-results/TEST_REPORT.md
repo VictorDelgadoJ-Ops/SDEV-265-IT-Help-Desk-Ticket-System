@@ -18,6 +18,8 @@ The automated tests and frontend build passed. On the follow-up live check, both
 
 **Automated tests passed:** 37.
 
+The raw command output, including exit codes and live endpoint responses, is in [test-run.log](./test-run.log). The backend tests intentionally simulate a failed database connection to verify the API returns the expected error; that test logs an error message but passes.
+
 ## Live health checks
 
 | Check | Result | Details |
@@ -31,3 +33,4 @@ The refreshed UI showed **2/2 services online** and recorded successful checks f
 ## Limitations
 
 - The standalone Selenium browser test (`frontend/test_selenium.py`) was not run because Selenium and a configured browser driver are not installed.
+- The checks verify health endpoints, unit-tested behaviors, and the production build; they do not represent a full manual test of every role-based ticket workflow.
