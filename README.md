@@ -20,7 +20,6 @@ Alternatively, for testing purposes you can login with a already existing test u
 
 | Role | Email | Password |
 |------|-------|----------|
-| **Manager** | `manageremail@email.com` | `password123` |
 | **Technician** | `tech1@test.com` | `techtest` |
 | **User** | `user@test.com` | `usertest` |
 
@@ -30,8 +29,6 @@ Manager accounts can't be created through the sign-up page. They are set up by a
 administrator directly in the database. To let reviewers test manager features,
 the team created this demo account:
 
-| Field | Value |
-|-------|-------|
 | **Email** | `manageremail@email.com` |
 | **Password** | `password123` |
 
